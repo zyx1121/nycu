@@ -1,0 +1,41 @@
+name: Bug report
+description: A tool returns an error or a wrong result.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This repo is public. Remove your name, student ID, grades, tokens and passwords from everything you paste.
+  - type: input
+    id: tool
+    attributes:
+      label: Tool
+      description: The tool name, such as e3p_list_due, or the CLI command, such as init.
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you asked for, what you expected, and what you got.
+    validations:
+      required: true
+  - type: textarea
+    id: error
+    attributes:
+      label: Redacted error
+      description: The error message, why and hint from the tool result, with personal data removed.
+      render: json
+  - type: input
+    id: version
+    attributes:
+      label: Version and platform
+      description: The output of `npx -y @zyx1121/nycu --version`, and your OS.
+      placeholder: 0.8.0, macOS 15
+    validations:
+      required: true
+  - type: dropdown
+    id: client
+    attributes:
+      label: Client
+      options: [Claude Code, Claude Desktop, Codex, VS Code, Cursor, Other]

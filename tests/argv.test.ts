@@ -1,47 +1,50 @@
 import { describe, expect, test } from "bun:test";
 import type { ToolboxTool } from "../src/core/tool.ts";
 import { allTools } from "../src/tools/index.ts";
+import { setSpawnerForTests } from "../src/core/exec.ts";
+import { EventEmitter } from "node:events";
+import { PassThrough } from "node:stream";
 function getTool(name: string): ToolboxTool {
   const tool = allTools.find((candidate) => candidate.name === name);
   if (!tool) throw new Error(`missing test tool ${name}`);
   return tool;
 }
 
-async function runCaptured(name: string, input: Record<string, unknown>): Promise<{ argv: string[]; env?: Record<string, string | undefined> }> {
-  const tool = getTool(name);
-  let captured: string[] | undefined;
-  let capturedEnv: Record<string, string | undefined> | undefined;
-  const original = Bun.spawn;
-  Bun.spawn = ((argv: string[], options?: { env?: Record<string, string | undefined> }) => {
-    captured = argv.slice(1);
-    capturedEnv = options?.env;
-    return {
-      stdout: new ReadableStream({ start(controller) { controller.close(); } }),
-      stderr: new ReadableStream({ start(controller) { controller.close(); } }),
-      exited: Promise.resolve(0),
-      kill() {},
-    };
-  }) as typeof Bun.spawn;
+function fakeProcess() {
+  const proc = Object.assign(new EventEmitter(), { stdout: new PassThrough(), stderr: new PassThrough(), kill() {} });
+  queueMicrotask(() => {
+    proc.emit("spawn");
+    proc.stdout.end();
+    proc.stderr.end();
+    proc.emit("close", 0);
+  });
+  return proc;
+}
 
+async function runCaptured(name: string, input: Record<string, unknown>): Promise<{ argv: string[] }> {
+  let captured: string[] | undefined;
+  setSpawnerForTests(((_command: string, args: string[]) => {
+    // uv run --quiet --script <script.py> <script args...>
+    captured = args.slice(args.findIndex((arg) => arg.endsWith(".py")) + 1);
+    return fakeProcess();
+  }) as unknown as Parameters<typeof setSpawnerForTests>[0]);
   try {
-    await tool.run(input);
+    await getTool(name).run(input);
     if (!captured) throw new Error("argv was not captured");
-    return { argv: captured, env: capturedEnv };
+    return { argv: captured };
   } finally {
-    Bun.spawn = original;
+    setSpawnerForTests();
   }
 }
 
 async function expectRejected(name: string, input: Record<string, unknown>): Promise<void> {
-  const original = Bun.spawn;
-  Bun.spawn = (() => {
+  setSpawnerForTests((() => {
     throw new Error("spawn should not be reached");
-  }) as typeof Bun.spawn;
-
+  }) as unknown as Parameters<typeof setSpawnerForTests>[0]);
   try {
     await expect(getTool(name).run(input)).rejects.toThrow();
   } finally {
-    Bun.spawn = original;
+    setSpawnerForTests();
   }
 }
 
@@ -59,5 +62,19 @@ describe("NYCU confirmation and argv compatibility", () => {
   test("E3 and timetable preserve optional scoping and mixed course IDs", async () => {
     expect((await runCaptured("e3p_list_assignments", { courseid: 123, status: true })).argv).toEqual(["assignments", "123", "--status"]);
     expect((await runCaptured("timetable_lookup_courses", { cos_ids: [123, "456"], acysem: "1151" })).argv).toEqual(["lookup", "123", "456", "--acysem", "1151"]);
+  });
+  test("a missing uv returns a readable error instead of crashing", async () => {
+    setSpawnerForTests((() => {
+      const proc = Object.assign(new EventEmitter(), { stdout: null, stderr: null, kill() {} });
+      queueMicrotask(() => proc.emit("error", Object.assign(new Error("spawn uv ENOENT"), { code: "ENOENT" })));
+      return proc;
+    }) as unknown as Parameters<typeof setSpawnerForTests>[0]);
+    try {
+      const result = await getTool("timetable_get_periods").run({});
+      expect(result.isError).toBe(true);
+      expect(JSON.stringify(result.structuredContent)).toContain("Install uv");
+    } finally {
+      setSpawnerForTests();
+    }
   });
 });

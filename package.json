@@ -1,8 +1,50 @@
 {
   "name": "@zyx1121/nycu",
   "version": "0.7.2",
-  "private": true,
+  "description": "MCP server for NYCU (陽明交大) students: E3 coursework, course timetable, portal, attendance, payments and salary, with credentials kept on your own machine.",
+  "keywords": [
+    "nycu",
+    "陽明交大",
+    "交大",
+    "e3",
+    "課表",
+    "選課",
+    "timetable",
+    "portal",
+    "attendance",
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "claude",
+    "codex"
+  ],
+  "homepage": "https://github.com/zyx1121/nycu#readme",
+  "bugs": {
+    "url": "https://github.com/zyx1121/nycu/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zyx1121/nycu.git"
+  },
+  "license": "MIT",
+  "author": "zyx1121 (https://github.com/zyx1121)",
+  "mcpName": "io.github.zyx1121/nycu",
   "type": "module",
+  "bin": {
+    "nycu": "dist/server.js"
+  },
+  "files": [
+    "dist/server.js",
+    "scripts/*.py",
+    "lib/*.py",
+    "skills/"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "bun run scripts/build.ts",
     "typecheck": "tsc --noEmit",

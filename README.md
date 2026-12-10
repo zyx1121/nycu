@@ -2,10 +2,11 @@
 
 <h1>NYCU</h1>
 
-<p><strong>NYCU portal, E3, timetable and part-time attendance as MCP tools for your agent.</strong></p>
+<p><strong>NYCU E3, timetable, portal and campus systems as MCP tools for your agent.</strong></p>
 
 [![CI](https://img.shields.io/github/actions/workflow/status/zyx1121/nycu/check.yml?branch=main&style=flat-square&label=CI)](https://github.com/zyx1121/nycu/actions)
-[![Claude Code](https://img.shields.io/badge/Claude_Code-plugin-D97757?style=flat-square)](https://github.com/zyx1121/marketplace)
+[![npm](https://img.shields.io/npm/v/@zyx1121/nycu?style=flat-square)](https://www.npmjs.com/package/@zyx1121/nycu)
+[![Contributions welcome](https://img.shields.io/badge/contributions-welcome-2ea44f?style=flat-square)](CONTRIBUTING.md)
 [![License](https://img.shields.io/github/license/zyx1121/nycu?style=flat-square)](LICENSE)
 
 **English** | [繁體中文](README.zh-TW.md) | [简体中文](README.zh-CN.md)
@@ -14,47 +15,84 @@
 
 ```console
 $ timetable_list_semesters
-{"data": ["1151", "114X", "1142", "1141", "113X", ...], "metadata": {"count": 83}}
+{"data": ["1152", "1151", "114X", "1142", "1141", ...], "metadata": {"count": 83}}
 ```
 
-NYCU students use websites for E3 coursework, the course timetable, part-time attendance and university payments. This plugin gives Codex and Claude Code 28 tools for them, and every tool that writes needs an explicit confirmation.
+NYCU (陽明交大) students juggle E3, the course timetable, the portal and several campus systems. This MCP server gives Claude, Codex, VS Code and Cursor 28 tools for them, and your password and TOTP secret never leave your machine.
 
 ## Features
 
-- **Reads E3**: courses, assignments, deadlines, grades, submissions and material downloads (9 tools).
+- **Reads E3**: courses, assignments, deadlines, grades, submissions and material downloads (14 tools).
 - **Searches the public timetable**: courses, class times and periods, with no login (4 tools).
 - **Uses the portal session**: identity, systems and events through NYCU single sign-on (5 tools).
-- **Signs part-time attendance**: status, sign-in and sign-out, with `confirm` and `dry_run` (3 tools).
-- **Lists university payments**: reimbursements with their voucher memo, and payroll batches, from the cashier system (1 tool).
-- **Lists every pay item**: lecture fees, travel reimbursements and other income, with each pay slip's lines, from the salary system (1 tool).
-- **Registers by platform**: macOS gets all 28 tools. Linux gets 25: everything but attendance, which needs the campus network.
+- **Signs part-time attendance**: status, sign-in and sign-out, with `confirm` and `dry_run` (3 tools, macOS).
+- **Lists university payments**: cashier reimbursements with their voucher memo, and payroll batches (1 tool).
+- **Lists every pay item**: lecture fees, travel reimbursements and other income from the salary system (1 tool).
 
 ## Quick start
 
-```sh
-claude plugin marketplace add zyx1121/marketplace
-claude plugin install nycu@zyx1121
-```
+You need [Node.js](https://nodejs.org) 20 or later and [uv](https://docs.astral.sh/uv/getting-started/installation/). uv installs Python by itself.
 
-Codex: `codex plugin marketplace add zyx1121/marketplace`, then `codex plugin add nycu@zyx1121`. Start a new session and ask "Which E3 assignments are due this week?".
+1. Run the setup in your terminal. It asks for your student ID, password and TOTP secret, then tests a login:
 
-The plugin needs Bun 1.3.13 or later, uv, and Python 3.11 or later. uv can install Python. The MCP server ships bundled, so the plugin directory needs no `bun install`.
+   ```sh
+   npx -y @zyx1121/nycu init
+   ```
+
+2. Add the server to your client:
+
+   | Client | Install |
+   |--------|---------|
+   | Claude Code | `claude mcp add --scope user --transport stdio nycu -- npx -y @zyx1121/nycu` |
+   | Claude Code plugin | `claude plugin marketplace add zyx1121/marketplace`, then `claude plugin install nycu@zyx1121` |
+   | Codex | `codex mcp add nycu -- npx -y @zyx1121/nycu` |
+   | Claude Desktop | add the JSON below to `claude_desktop_config.json` (Settings, Developer, Edit Config) |
+   | VS Code | [![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_Server-0098FF?style=flat-square&logo=visualstudiocode&logoColor=white)](https://insiders.vscode.dev/redirect/mcp/install?name=nycu&config=%7B%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40zyx1121%2Fnycu%22%5D%7D) |
+   | Cursor | [![Install in Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/en/install-mcp?name=nycu&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkB6eXgxMTIxL255Y3UiXX0%3D) |
+
+   ```json
+   { "mcpServers": { "nycu": { "command": "npx", "args": ["-y", "@zyx1121/nycu"] } } }
+   ```
+
+3. Start a new session and ask "Which E3 assignments are due this week?".
+
+> [!NOTE]
+> **Security**: your credentials stay on your machine. init stores them in the OS credential store (macOS Keychain, Windows Credential Manager or Linux Secret Service), or in a mode 600 file when none is available. No tool takes a password, so an agent never sees one. `npx -y @zyx1121/nycu reset` removes everything.
+
+## Setup
+
+`npx -y @zyx1121/nycu init` does 4 things:
+
+1. Asks for your student ID, portal password and TOTP secret at hidden prompts.
+2. Stores them in the OS credential store, under the service name `nycu`.
+3. Installs Chromium for the portal login, logs in once, and gets an E3 token with the same password.
+4. Prints the install command for each client and marks the ones it found.
+
+**The TOTP secret**: it is the `otpauth://` URI inside the QR code the portal showed when you set up two-step verification. init accepts the URI or the base32 secret in it. Some authenticator apps can export it; otherwise look in the portal's two-step verification settings, and keep your authenticator app in step with any change there.
+
+**Salary system**: salaryweb has its own password, with your national ID number as the user name. init asks for it at the end, and you can skip it. salaryweb locks the account after 6 wrong passwords.
+
+**Agents**: the [`nycu-setup` skill](skills/nycu-setup/SKILL.md) tells an agent how to walk you through init. You type the secrets in your terminal, never in the chat.
+
+| Stored item | Where | Remove with |
+|-------------|-------|-------------|
+| Student ID, password, TOTP secret, salary password | OS credential store, service `nycu`, or `~/.config/nycu/credentials.json` (mode 600) | `npx -y @zyx1121/nycu reset` |
+| Portal token cache | `~/.config/nycu/portal.json` | `nycu_logout` or `reset` |
+| E3 token | `~/.config/nycu/e3p.json` | `e3p_logout` or `reset` |
 
 ## Usage
 
 | Service | Tools | Needs |
 |---------|-------|-------|
-| E3 | `e3p_whoami`, `e3p_list_courses`, `e3p_list_assignments`, `e3p_list_due`, `e3p_list_announcements`, `e3p_get_discussion`, `e3p_list_updates`, `e3p_list_notifications`, `e3p_list_quizzes`, `e3p_get_submission`, `e3p_list_grades`, `e3p_get_content`, `e3p_download_file`, `e3p_logout` | an E3 token, macOS or Linux |
-| Timetable | `timetable_list_semesters`, `timetable_search_courses`, `timetable_lookup_courses`, `timetable_get_periods` | nothing, macOS or Linux |
-| Portal | `nycu_setup`, `nycu_whoami`, `nycu_list_systems`, `nycu_list_events`, `nycu_logout` | portal secrets and Playwright Chromium |
-| Payments | `nycu_list_payments` | the portal session, any network |
-| Salary | `nycu_list_salary` | the salary system password, any network |
-| Attendance | `parttime_get_status`, `parttime_sign_in`, `parttime_sign_out` | the portal session and the campus network |
+| E3 | `e3p_whoami`, `e3p_list_courses`, `e3p_list_assignments`, `e3p_list_due`, `e3p_list_announcements`, `e3p_get_discussion`, `e3p_list_updates`, `e3p_list_notifications`, `e3p_list_quizzes`, `e3p_get_submission`, `e3p_list_grades`, `e3p_get_content`, `e3p_download_file`, `e3p_logout` | an E3 token |
+| Timetable | `timetable_list_semesters`, `timetable_search_courses`, `timetable_lookup_courses`, `timetable_get_periods` | nothing |
+| Portal | `nycu_setup`, `nycu_whoami`, `nycu_list_systems`, `nycu_list_events`, `nycu_logout` | init and Chromium |
+| Payments | `nycu_list_payments` | init |
+| Salary | `nycu_list_salary` | the salary password from init |
+| Attendance | `parttime_get_status`, `parttime_sign_in`, `parttime_sign_out` | init, macOS and the campus network |
 
-- **E3 login**: in the plugin directory, run `uv run scripts/e3p.py login` once. It asks for the password at a hidden prompt, so the password never passes through the conversation.
-- **Portal login**: store your student ID (as the account) and password in `kilo/nycu-portal`, and the `otpauth://` URI in `kilo/nycu-totp`. On macOS these are Keychain items; on Linux they are kilo secrets store entries, read with `kilo-secrets get`. Then ask the agent to run `nycu_setup`, which prepares Chromium.
-- **Salary login**: the salary system (salaryweb) has its own account, not portal sign-on. Its user name is your national ID number. Store the password in `kilo/nycu-salaryweb`, with the ID number as the account, or leave the account empty and keep the ID number in `kilo/national-id`.
-- **Attendance**: `parttime_sign_in` and `parttime_sign_out` write real attendance records. They need `confirm=true`. Use `dry_run` first.
+- **Attendance writes are real**: `parttime_sign_in` and `parttime_sign_out` need `confirm=true`. Run them with `dry_run` first.
+- **Other E3 credentials**: when E3 rejects your portal password, run `npx -y @zyx1121/nycu login e3`.
 
 ## Configuration
 
@@ -63,52 +101,56 @@ The plugin needs Bun 1.3.13 or later, uv, and Python 3.11 or later. uv can insta
 | Portal token | `NYCU_PORTAL_CONFIG` | `~/.config/nycu/portal.json` |
 | E3 token | `NYCU_E3P_CONFIG` | `~/.config/nycu/e3p.json` |
 | E3 overrides | `NYCU_E3P_TOKEN`, `NYCU_E3P_USERID`, `NYCU_E3P_BASE`, `NYCU_E3P_SERVICE` | from the E3 token file |
-| Portal password | `kilo/nycu-portal` (Keychain on macOS, `kilo-secrets` on Linux), account = student ID | required for portal tools |
-| Portal TOTP | `kilo/nycu-totp` (Keychain on macOS, `kilo-secrets` on Linux), account = student ID | required for portal tools |
-| Salary password | `kilo/nycu-salaryweb`, account = national ID number or empty | required for `nycu_list_salary` |
-| National ID number | `kilo/national-id`, value = the ID number | used when the salary password has no account |
+| Credential store | `NYCU_CREDENTIAL_STORE=file` forces the mode 600 file | the OS credential store |
 | Platform override, tests only | `NYCU_FORCE_PLATFORM` | the real platform |
 
-Token files have mode 600 and follow `XDG_CONFIG_HOME`. The older `UTILS_NYCU_CONFIG`, `UTILS_E3P_CONFIG` and `UTILS_E3P_*` names still work, but the `NYCU_*` names win.
+Token files follow `XDG_CONFIG_HOME`. Older setups still work: the Keychain items `kilo/nycu-portal`, `kilo/nycu-totp`, `kilo/nycu-salaryweb` and `kilo/national-id` on macOS, and the same names in the kilo secrets store on Linux.
 
 ## How it works
 
-The Bun MCP server registers the tools for the platform at startup. It looks only at the platform and uv, and it does not log in or connect. Each call runs a Python script through uv, and each script declares its packages inline (PEP 723).
+```mermaid
+flowchart LR
+  A[MCP client] -->|stdio| B[Node MCP server]
+  B -->|uv run| C[Python script]
+  C --> D[NYCU sites]
+  E[OS credential store] --> C
+```
 
-- The portal relogs once when its cached token expires, then reports the error.
-- E3 downloads send the token only to the configured Moodle `pluginfile` URL over HTTPS. They reject cross-origin redirects, and error messages never contain the token URL.
+The Node server registers the tools for the platform at startup, without logging in. Each call runs a Python script through uv, and each script declares its packages inline (PEP 723). The scripts read the secrets from the credential store, and the portal login runs in headless Chromium because the portal checks reCAPTCHA.
 
 ## Limits
 
-- Attendance writes are real. A timeout does not mean a rollback, so call `parttime_get_status` after a timeout.
-- Attendance needs the campus network, because the timeclock is reachable only from there.
-- Attendance tools register on macOS only, because they need the campus network.
-- The payment system sometimes stalls at sign-in or answers 500. `nycu_list_payments` tries 3 times, so a call can take about a minute.
-- The salary system locks the account after 6 wrong passwords in a row. `nycu_list_salary` signs in once per call and never retries a rejected sign-in.
-- The salary system keeps about 3 years. A 3 year range with pay slips takes about 45 seconds.
+- Attendance needs the campus network, so its tools register on macOS only.
+- The payment system sometimes stalls or answers 500. `nycu_list_payments` tries 3 times, so a call can take about a minute.
+- `nycu_list_salary` signs in once per call and never retries a rejected sign-in. A 3 year range takes about 45 seconds.
+
+## Contributing
+
+Issues and pull requests are welcome, including support for more NYCU systems. Read [CONTRIBUTING.md](CONTRIBUTING.md) first: the tests run offline with fixtures, so you need no NYCU account.
 
 ## For AI agents
 
 Facts for coding agents and LLM tools. The rules for changing the code are in [AGENTS.md](AGENTS.md).
 
-- **Summary**: Claude Code and Codex plugin with 28 MCP tools for NYCU E3, the public timetable, the portal, part-time attendance university payments and the salary system.
-- **Type**: plugin
-- **Interfaces**: MCP `nycu` (stdio, `dist/server.js`). Python scripts in `scripts/` run under uv.
-- **Install**: `claude plugin install nycu@zyx1121`, after `claude plugin marketplace add zyx1121/marketplace`
-- **Run**: the host starts the MCP server
+- **Summary**: MCP server with 28 tools for NYCU E3, the public timetable, the portal, part-time attendance, university payments and the salary system.
+- **Type**: mcp
+- **Interfaces**: MCP `nycu` (stdio, `npx -y @zyx1121/nycu`); CLI `nycu init`, `nycu login e3`, `nycu reset`
+- **Install**: `claude mcp add --scope user --transport stdio nycu -- npx -y @zyx1121/nycu`
+- **Run**: the host starts the MCP server; the user runs `npx -y @zyx1121/nycu init` once
 - **Verify**: call `timetable_list_semesters`, which needs no login
-- **Config**: `NYCU_PORTAL_CONFIG`, `NYCU_E3P_CONFIG`, `NYCU_E3P_TOKEN`, `NYCU_E3P_USERID`, `NYCU_E3P_BASE`, `NYCU_E3P_SERVICE`
-- **Secrets**: `kilo/nycu-portal` and `kilo/nycu-totp` (Keychain on macOS, kilo secrets store on Linux), and the token files in `~/.config/nycu/`
+- **Config**: `NYCU_PORTAL_CONFIG`, `NYCU_E3P_CONFIG`, `NYCU_E3P_TOKEN`, `NYCU_E3P_USERID`, `NYCU_E3P_BASE`, `NYCU_E3P_SERVICE`, `NYCU_CREDENTIAL_STORE`
+- **Secrets**: student ID, password and TOTP secret in the OS credential store (service `nycu`) or `~/.config/nycu/credentials.json`; tokens in `~/.config/nycu/`. Never ask a user for them in chat.
 - **Limits**: attendance writes are real and need `confirm=true`. Attendance tools are macOS only.
 
 ## Development
 
 ```sh
+git clone https://github.com/zyx1121/nycu && cd nycu
 bun install --frozen-lockfile
 bun run check
 ```
 
-`plugin.json` and `mcp.json` are the manifest sources. The build writes the Claude-compatible files and `dist/server.js`, and CI fails when the committed copies differ. The tests use synthetic data, so CI needs no NYCU account and never signs attendance.
+CI builds with Bun 1.3.13, runs the tests on Bun and Node, and fails when the committed `dist/server.js` or manifests differ from the build.
 
 ## License
 

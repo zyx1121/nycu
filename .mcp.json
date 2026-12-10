@@ -2,9 +2,8 @@
   "mcpServers": {
     "nycu": {
       "type": "stdio",
-      "command": "bun",
+      "command": "node",
       "args": [
-        "run",
         "${CLAUDE_PLUGIN_ROOT}/dist/server.js"
       ]
     }

@@ -4,7 +4,7 @@ import { scriptTool, type ToolboxTool } from "../core/tool.ts";
 
 const script = "salary.py";
 /** salaryweb's own account (secret kilo/nycu-salaryweb) + headless Chromium, macOS or Linux. Works off campus. */
-const requires = ["binary:uv"];
+const requires: string[] = [];
 const envelope = true;
 // One sign-in, one query, then one PDF pay slip per item, 8 at a time: about 45s for 3 years.
 const timeoutMs = 180000;
@@ -14,8 +14,7 @@ const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 export const salaryTools: ToolboxTool[] = [
   scriptTool({
     name: "nycu_list_salary",
-    description:
-      "List every pay item NYCU's salary and income tax system (salaryweb) shows between two dates: lecture fees, travel reimbursements, honoraria, scholarships and cashier payments, each with the pay date, type, memo, gross, deductions and net in TWD, the receiving bank and account's last 4 digits, and the pay slip's lines. Use it for university deposits that nycu_list_payments does not list. salaryweb keeps about the last 3 years.",
+    description: "Use for university pay that nycu_list_payments does not list, such as lecture fees, travel reimbursements, honoraria and scholarships; returns each salaryweb pay item from about the last 3 years with date, type, memo, gross, deductions and net in TWD, the bank, the account's last 4 digits and the pay slip lines.",
     inputSchema: {
       from: day.optional().describe("First day, YYYY-MM-DD. Default: January 1 of this year."),
       to: day.optional().describe("Last day, YYYY-MM-DD. Default: today."),

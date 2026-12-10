@@ -1,0 +1,22 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.zyx1121/nycu",
+  "title": "NYCU",
+  "description": "NYCU student tools: E3 coursework, course timetable, portal, attendance, payments and salary.",
+  "repository": {
+    "url": "https://github.com/zyx1121/nycu",
+    "source": "github"
+  },
+  "websiteUrl": "https://github.com/zyx1121/nycu",
+  "version": "0.7.2",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@zyx1121/nycu",
+      "version": "0.7.2",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

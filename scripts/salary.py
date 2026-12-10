@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["typer", "rich", "playwright>=1.57", "pypdf>=5"]
+# dependencies = ["typer", "rich", "playwright>=1.57", "pypdf>=5", "keyring>=25"]
 # ///
 """NYCU salary atom: every pay item the salary and income tax system lists.
 

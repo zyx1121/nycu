@@ -4,7 +4,7 @@ import { scriptTool, type ToolboxTool } from "../core/tool.ts";
 
 const script = "parttime.py";
 /** Rides the nycu portal SSO layer: Keychain + headless Chromium, macOS only. Also requires a campus IP. */
-const requires = ["platform:darwin", "binary:uv"];
+const requires = ["platform:darwin"];
 const envelope = true;
 // Cold path is a ~25s Chromium login plus a relay and (for sign-in/out) two
 // postbacks and a re-fetch to verify the commit; 60s was too tight.
@@ -15,7 +15,7 @@ const read = { readOnlyHint: true, openWorldHint: true } as const;
 export const parttimeTools: ToolboxTool[] = [
   scriptTool({
     name: "parttime_get_status",
-    description: "Show today's NYCU part-time attendance grid: one row per project period, with sign-in/out availability and accumulated hours. Only reachable from a campus IP (140.113.x) or the lab tailnet.",
+    description: "Use before signing part-time attendance; returns today's attendance grid with one row per project period, sign-in and sign-out availability and hours, and works only from the campus network (140.113.x).",
     inputSchema: {},
     annotations: read,
     script,
@@ -26,7 +26,7 @@ export const parttimeTools: ToolboxTool[] = [
   }),
   scriptTool({
     name: "parttime_sign_in",
-    description: "Sign in for a part-time attendance project period. This records a real attendance timestamp once committed. Set dry_run=true to stop at the confirmation page without committing anything. Requires confirm=true.",
+    description: "Use only when the user asks to sign in for a part-time project period; records a real attendance time and needs confirm=true, while dry_run=true stops at the confirmation page without recording.",
     inputSchema: {
       row: z.number().int().min(0).optional().describe("Row index from parttime_get_status. Default: the single row with can_sign_in true."),
       dry_run: z.boolean().optional().describe("Stop after the first postback and return the confirm page text; commits nothing."),
@@ -47,7 +47,7 @@ export const parttimeTools: ToolboxTool[] = [
   }),
   scriptTool({
     name: "parttime_sign_out",
-    description: "Sign out for a part-time attendance project period. This records a real attendance timestamp once committed. Set dry_run=true to stop at the confirmation page without committing anything. Requires confirm=true.",
+    description: "Use only when the user asks to sign out of a part-time project period; records a real attendance time and needs confirm=true, while dry_run=true stops at the confirmation page without recording.",
     inputSchema: {
       row: z.number().int().min(0).optional().describe("Row index from parttime_get_status. Default: the single row with can_sign_out true."),
       dry_run: z.boolean().optional().describe("Stop after the first postback and return the confirm page text; commits nothing."),

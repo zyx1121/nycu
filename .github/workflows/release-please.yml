@@ -1,0 +1,85 @@
+name: release-please
+
+# Publishing is a merge, not a command. Every push to main hands the commit log
+# to Release Please, which keeps one open pull request holding the next version
+# and the changelog. Merging that pull request is the release: it tags
+# `v<version>`, creates the GitHub release, and the publish job below sends the
+# release commit to npm (trusted publishing, with provenance) and to the
+# official MCP registry. Any other push only refreshes the pending pull request.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: release-please-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      - uses: googleapis/release-please-action@v4
+        id: release
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+      # A pull request opened by GITHUB_TOKEN starts no workflow, so CI is
+      # asked for by name on the release branch (workflow_dispatch is exempt).
+      - name: Run CI on the release pull request
+        if: steps.release.outputs.pr != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BRANCH: ${{ fromJSON(steps.release.outputs.pr || '{}').headBranchName }}
+        run: gh workflow run check.yml --ref "$BRANCH"
+
+  # Runs only on the push that merged the release pull request. A release
+  # created by GITHUB_TOKEN starts no `release` workflow, so publishing is a job
+  # here. npm trusts this file (release-please.yml) through OIDC; no token.
+  publish:
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+
+      # Rerunning this job after a partial failure must not fail on a version
+      # that is already on npm.
+      - name: Publish to npm
+        env:
+          VERSION: ${{ needs.release-please.outputs.version }}
+        run: |
+          if npm view "@zyx1121/nycu@$VERSION" version >/dev/null 2>&1; then
+            echo "@zyx1121/nycu@$VERSION is already on npm"
+          else
+            npm publish --provenance --access public
+          fi
+
+      - name: Publish to the MCP registry
+        env:
+          MCP_PUBLISHER_VERSION: v1.8.23
+        run: |
+          curl -sSfL "https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}/mcp-publisher_linux_amd64.tar.gz" | tar xz mcp-publisher
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish

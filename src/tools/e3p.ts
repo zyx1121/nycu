@@ -4,7 +4,7 @@ import { scriptTool, type ToolboxTool } from "../core/tool.ts";
 
 const script = "e3p.py";
 /** Pure HTTP against Moodle; the only host dependency is the uv runtime. */
-const requires = ["binary:uv"];
+const requires: string[] = [];
 const envelope = true;
 const timeoutMs = 60000;
 
@@ -14,7 +14,7 @@ const read = { readOnlyHint: true, openWorldHint: true } as const;
 export const e3pTools: ToolboxTool[] = [
   scriptTool({
     name: "e3p_logout",
-    description: "Forget the stored E3 token/config file. Destructive credential reset: every other e3p tool fails until the user logs in again interactively. Requires confirm=true.",
+    description: "Use only when the user asks to sign out of E3; deletes the stored E3 token so every e3p tool fails until `npx -y @zyx1121/nycu login e3`, and needs confirm=true.",
     inputSchema: { confirm: z.literal(true).describe("Required explicit confirmation.") },
     annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
     script,
@@ -25,7 +25,7 @@ export const e3pTools: ToolboxTool[] = [
   }),
   scriptTool({
     name: "e3p_whoami",
-    description: "Show the authenticated E3 user and site info. Cheapest way to check whether the stored token is still valid.",
+    description: "Use to check that E3 is logged in and the token still works; returns the E3 user and site info.",
     inputSchema: {},
     annotations: read,
     script,
@@ -36,7 +36,7 @@ export const e3pTools: ToolboxTool[] = [
   }),
   scriptTool({
     name: "e3p_list_courses",
-    description: "List enrolled E3 courses, sorted newest first, with the enrolment count per course (teachers and TAs included). Past semesters are often hidden; pass show_hidden=true when a course seems missing.",
+    description: "Use to find a course and its courseid; returns the enrolled E3 courses newest first with enrolment counts, and show_hidden=true adds past courses E3 hides.",
     inputSchema: { show_hidden: z.boolean().optional().describe("Include hidden/archived courses.") },
     annotations: read,
     script,
@@ -51,7 +51,7 @@ export const e3pTools: ToolboxTool[] = [
   }),
   scriptTool({
     name: "e3p_list_assignments",
-    description: "List assignments for one course or all enrolled courses. status=true costs one extra API call per assignment, so scope it with courseid.",
+    description: "Use to see what assignments a course has; returns the assignments of one course or all courses, and status=true adds your submission status at one extra API call each, so scope it with courseid.",
     inputSchema: { courseid: z.number().optional().describe("Course ID. Omit for all courses."), status: z.boolean().optional().describe("Also fetch submission status per assignment.") },
     annotations: read,
     script,
@@ -68,7 +68,7 @@ export const e3pTools: ToolboxTool[] = [
   }),
   scriptTool({
     name: "e3p_list_due",
-    description: "List upcoming E3 action events and deadlines. Shows only what E3 itself tracks, so deadlines announced only in class are absent.",
+    description: "Use for what is due soon; returns upcoming E3 deadlines and events, only the ones E3 itself tracks.",
     inputSchema: { days: z.number().optional().describe("Look-ahead days. Default: 14."), limit: z.number().optional().describe("Maximum events. Default: 50.") },
     annotations: read,
     script,
@@ -85,7 +85,7 @@ export const e3pTools: ToolboxTool[] = [
   }),
   scriptTool({
     name: "e3p_list_announcements",
-    description: "List recent posts from the announcements forum of one course or all visible enrolled courses, newest first, with the first post's full text and attachment URLs (input to e3p_download_file). Replies are in e3p_get_discussion.",
+    description: "Use to read course announcements; returns recent announcement posts newest first with full text and attachment URLs for e3p_download_file, with replies left to e3p_get_discussion.",
     inputSchema: {
       courseid: z.number().optional().describe("Course ID. Omit for all visible courses."),
       days: z.number().optional().describe("Look-back days. Default: 30."),
@@ -107,7 +107,7 @@ export const e3pTools: ToolboxTool[] = [
   }),
   scriptTool({
     name: "e3p_get_discussion",
-    description: "Get every post in one forum discussion, oldest first: the opening post and all replies with parentid, full text and attachment URLs. discussionid comes from e3p_list_announcements.",
+    description: "Use to read a whole forum thread after e3p_list_announcements; returns every post oldest first with parentid, full text and attachment URLs.",
     inputSchema: { discussionid: z.number().describe("Discussion ID.") },
     annotations: read,
     script,
@@ -118,7 +118,7 @@ export const e3pTools: ToolboxTool[] = [
   }),
   scriptTool({
     name: "e3p_list_updates",
-    description: "List course activities added or changed in the last N days (new files, edited assignment instructions, new forum posts), newest first. Costs two API calls per course, so scope it with courseid.",
+    description: "Use for what changed in a course lately; returns activities added or changed in the last N days newest first, at two API calls per course, so scope it with courseid.",
     inputSchema: {
       courseid: z.number().optional().describe("Course ID. Omit for all visible courses."),
       days: z.number().optional().describe("Look-back days. Default: 7."),
@@ -138,7 +138,7 @@ export const e3pTools: ToolboxTool[] = [
   }),
   scriptTool({
     name: "e3p_list_notifications",
-    description: "List the E3 notification bell (content changes, grading, forum replies, due reminders), newest first, with the unread count. Reading does not mark notifications as read.",
+    description: "Use to read the E3 notification bell; returns notifications newest first with the unread count, without marking them read.",
     inputSchema: {
       limit: z.number().optional().describe("Maximum notifications. Default: 20."),
       unread: z.boolean().optional().describe("Only unread notifications."),
@@ -158,7 +158,7 @@ export const e3pTools: ToolboxTool[] = [
   }),
   scriptTool({
     name: "e3p_list_quizzes",
-    description: "List quizzes for one course or all visible enrolled courses, with open and close times. status=true costs one extra API call per quiz and adds your attempts.",
+    description: "Use to find quiz open and close times; returns the quizzes of one course or all courses, and status=true adds your attempts at one extra API call each.",
     inputSchema: {
       courseid: z.number().optional().describe("Course ID. Omit for all visible courses."),
       status: z.boolean().optional().describe("Also fetch your attempts per quiz."),
@@ -178,7 +178,7 @@ export const e3pTools: ToolboxTool[] = [
   }),
   scriptTool({
     name: "e3p_get_submission",
-    description: "Get detailed submission status for one assignment.",
+    description: "Use to check one assignment's submission; returns its detailed submission and grading status.",
     inputSchema: { assignid: z.number().describe("Assignment ID.") },
     annotations: read,
     script,
@@ -189,7 +189,7 @@ export const e3pTools: ToolboxTool[] = [
   }),
   scriptTool({
     name: "e3p_list_grades",
-    description: "List gradebook items for one course or all enrolled courses. Grades not released by the instructor read as empty rather than missing.",
+    description: "Use to check grades; returns the gradebook items of one course or all courses, where grades not yet released read as empty.",
     inputSchema: { courseid: z.number().optional().describe("Course ID. Omit for all courses.") },
     annotations: read,
     script,
@@ -205,7 +205,7 @@ export const e3pTools: ToolboxTool[] = [
   }),
   scriptTool({
     name: "e3p_get_content",
-    description: "Get a course outline with sections and activities. Whole-semester outlines are long and get truncated; file URLs here are the input to e3p_download_file.",
+    description: "Use to browse a course's materials; returns the course outline with sections, activities and file URLs for e3p_download_file, truncated for long semesters.",
     inputSchema: { courseid: z.number().describe("Course ID.") },
     annotations: read,
     script,
@@ -217,7 +217,7 @@ export const e3pTools: ToolboxTool[] = [
   }),
   scriptTool({
     name: "e3p_download_file",
-    description: "Download a Moodle pluginfile.php URL with the stored auth token. A plain fetch of the same URL returns a login page instead of the file.",
+    description: "Use to save an E3 file whose pluginfile.php URL came from another e3p tool; returns the saved file, since a plain fetch of that URL only gets a login page.",
     inputSchema: { url: z.string().describe("pluginfile.php URL."), out: z.string().optional().describe("Output path. Default: URL basename.") },
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
     script,

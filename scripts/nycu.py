@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["typer", "rich", "playwright>=1.57"]
+# dependencies = ["typer", "rich", "playwright>=1.57", "keyring>=25"]
 # ///
 """NYCU portal atoms — setup / whoami / systems / events / login / logout.
 
@@ -12,10 +12,10 @@ atom), then every other command reuses the cached JWT from
 `~/.config/utils/nycu.json`. Other portal-backed services (e.g. `parttime.py`)
 build on the same shared layer in `lib/_nycu_portal.py`.
 
-Creds come from the macOS Keychain, or on Linux from the kilo secrets store
-(`kilo-secrets get <name> account|value`):
-  service kilo/nycu-portal  account=<student id>  password=<portal password>
-  service kilo/nycu-totp    account=<student id>  password=<otpauth://totp/... URI>
+Creds come from the store `nycu init` writes (lib/_store.py), or from the
+older macOS Keychain items and kilo secrets store entries:
+  kilo/nycu-portal  account=<student id>  value=<portal password>
+  kilo/nycu-totp    account=<student id>  value=<otpauth://totp/... URI>
 """
 from __future__ import annotations
 
