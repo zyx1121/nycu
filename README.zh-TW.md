@@ -53,6 +53,7 @@ $ timetable_list_semesters
    | Claude Code | `claude mcp add --scope user --transport stdio nycu -- npx -y @zyx1121/nycu` |
    | Claude Code plugin | `claude plugin marketplace add zyx1121/marketplace`，再 `claude plugin install nycu@zyx1121` |
    | Codex | `codex mcp add nycu -- npx -y @zyx1121/nycu` |
+   | Muse Code | `muse mcp add nycu --user -- npx -y @zyx1121/nycu`(寫入 `~/.config/muse/settings.json`) |
    | Claude Desktop | 把下面的 JSON 加進 `claude_desktop_config.json`(設定、開發者、編輯設定) |
    | VS Code | [![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_Server-0098FF?style=flat-square&logo=visualstudiocode&logoColor=white)](https://insiders.vscode.dev/redirect/mcp/install?name=nycu&config=%7B%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40zyx1121%2Fnycu%22%5D%7D) |
    | Cursor | [![Install in Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/en/install-mcp?name=nycu&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkB6eXgxMTIxL255Y3UiXX0%3D) |
@@ -80,6 +81,20 @@ $ timetable_list_semesters
 **薪資系統**：salaryweb 有自己的密碼，帳號是身分證字號。init 最後會問，可以跳過。salaryweb 連錯 6 次會鎖帳號。
 
 **Agent**：[`nycu-setup` skill](skills/nycu-setup/SKILL.md) 教 agent 怎麼帶你跑 init。帳密由你在終端機輸入，不會進對話。
+
+**Meta Muse**：Muse agent 在自己的雲端 VM 上執行，可以在那裡安裝並執行 nycu。把這段 prompt 貼給 Muse：
+
+```text
+Install the NYCU MCP server (npm package @zyx1121/nycu) on your VM and use it for my NYCU questions.
+1. Install Node.js 20 or later and uv (https://docs.astral.sh/uv/).
+2. Check which NYCU systems your VM can reach: run curl -s -o /dev/null -w "%{http_code}\n" on https://portal.nycu.edu.tw/, https://e3p.nycu.edu.tw/, https://timetable.nycu.edu.tw/ and https://cos.nycu.edu.tw/, and tell me the results.
+3. Ask me for NYCU_STUDENT_ID, NYCU_PASSWORD and NYCU_TOTP through your secure credentials prompt. Never ask for them in chat, never print them, and give them to nycu only as environment variables.
+4. With those variables set, run npx -y @zyx1121/nycu login e3 to get an E3 token.
+5. Run npx -y @zyx1121/nycu as an MCP server over stdio, list its tools, and call timetable_list_semesters to check that it works.
+```
+
+> [!WARNING]
+> 這段 prompt 還沒在 Muse 實際試過。照著做，你的密碼和 TOTP 金鑰會存在 Meta 的 VM，不在你的電腦。nycu 只在沒有存放任何帳密時，才讀 `NYCU_STUDENT_ID`、`NYCU_PASSWORD` 和 `NYCU_TOTP`(`otpauth://` URI 或 base32 金鑰)。部分校務系統在台灣以外連不到，見[限制](#限制)。
 
 | 存放的東西 | 位置 | 怎麼刪 |
 |------------|------|--------|
@@ -116,6 +131,7 @@ $ timetable_list_semesters
 | E3 權杖 | `NYCU_E3P_CONFIG` | `~/.config/nycu/e3p.json` |
 | E3 覆寫 | `NYCU_E3P_TOKEN`、`NYCU_E3P_USERID`、`NYCU_E3P_BASE`、`NYCU_E3P_SERVICE` | 來自 E3 權杖檔 |
 | 憑證儲存 | `NYCU_CREDENTIAL_STORE=file` 強制用權限 600 的檔案 | 系統憑證儲存區 |
+| 不跑 init 的帳密 | `NYCU_STUDENT_ID`、`NYCU_PASSWORD`、`NYCU_TOTP`，薪資系統另用 `NYCU_NATIONAL_ID`、`NYCU_SALARY_PASSWORD`；只在沒有存放帳密時讀 | 未設定 |
 | 平台覆寫，只給測試用 | `NYCU_FORCE_PLATFORM` | 實際平台 |
 
 權杖檔跟著 `XDG_CONFIG_HOME`。舊的設定仍然可用：macOS 鑰匙圈項目 `kilo/nycu-portal`、`kilo/nycu-totp`、`kilo/nycu-salaryweb`、`kilo/national-id`，以及 Linux kilo secrets store 的同名項目。
@@ -135,6 +151,7 @@ Node server 啟動時依平台註冊工具，不會登入。每次呼叫都透�
 ## 限制
 
 - 簽到要校內網路，所以只在 macOS 註冊。
+- 在台灣以外，部分系統連不到。從美國的雲端主機測，E3、請假系統、分機查詢、薪資系統和簽到都逾時，註冊組回 403；入口網站、課程時間表、選課和繳費查詢有回應。從台灣家用網路測，全部有回應。
 - 請假系統只接受校內位址。在校外要先連學校 VPN。
 - 入口網站自己的活動服務有時等約 20 秒後回空白。這時 `nycu_list_events` 會回清楚的錯誤。
 - 出納系統有時卡住或回 500。`nycu_list_payments` 最多試 3 次，一次呼叫可能要 1 分鐘。

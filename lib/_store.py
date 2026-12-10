@@ -14,6 +14,7 @@ import json
 import os
 from pathlib import Path
 from typing import Optional
+from urllib.parse import quote
 
 KEYRING_SERVICE = "nycu"
 KEYS = ("portal", "totp", "salaryweb", "national-id")
@@ -88,6 +89,29 @@ def get(key: str) -> Optional[tuple[str, str]]:
     entry = _read_file().get(key)
     if isinstance(entry, dict) and entry.get("value"):
         return str(entry.get("account") or ""), str(entry["value"])
+    return from_env(key)
+
+
+def from_env(key: str, env=None) -> Optional[tuple[str, str]]:
+    """Return (account, value) for key from NYCU_* environment variables, or None."""
+    env = os.environ if env is None else env
+
+    def var(name: str) -> str:
+        return (env.get(name) or "").strip()
+
+    student, national = var("NYCU_STUDENT_ID"), var("NYCU_NATIONAL_ID").upper()
+    if key == "portal" and student and var("NYCU_PASSWORD"):
+        return student, var("NYCU_PASSWORD")
+    if key == "totp" and student and var("NYCU_TOTP"):
+        raw = var("NYCU_TOTP")
+        if raw.lower().startswith("otpauth://"):
+            return student, raw
+        secret = raw.replace(" ", "").replace("-", "").upper()
+        return student, f"otpauth://totp/NYCU:{quote(student)}?secret={secret}&issuer=NYCU"
+    if key == "salaryweb" and national and var("NYCU_SALARY_PASSWORD"):
+        return national, var("NYCU_SALARY_PASSWORD")
+    if key == "national-id" and national:
+        return national, national
     return None
 
 

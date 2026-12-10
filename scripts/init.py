@@ -144,6 +144,7 @@ def client_configs() -> str:
         "",
         "  Claude Code:     claude mcp add --scope user --transport stdio nycu -- npx -y " + PACKAGE,
         "  Codex:           codex mcp add nycu -- npx -y " + PACKAGE,
+        "  Muse Code:       muse mcp add nycu --user -- npx -y " + PACKAGE,
         f"  Claude Desktop:  add to {desktop}:",
         "                   " + json.dumps({"mcpServers": {"nycu": server}}),
         "  Cursor:          add to ~/.cursor/mcp.json:",

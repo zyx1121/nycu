@@ -16,7 +16,10 @@
     "mcp-server",
     "model-context-protocol",
     "claude",
-    "codex"
+    "codex",
+    "muse",
+    "meta-muse",
+    "muse-code"
   ],
   "homepage": "https://github.com/zyx1121/nycu#readme",
   "bugs": {
