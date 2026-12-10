@@ -1,6 +1,6 @@
 {
   "name": "@zyx1121/nycu",
-  "version": "0.7.2",
+  "version": "0.8.0",
   "description": "MCP server for NYCU (陽明交大) students: E3 coursework, course timetable, portal, attendance, payments and salary, with credentials kept on your own machine.",
   "keywords": [
     "nycu",
