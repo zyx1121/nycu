@@ -5,15 +5,17 @@ import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 
-for (const platform of ["darwin", "linux"]) {
-  test(`standalone ${platform} bundle: registration, static read, missing credentials and confirmation`, async () => {
+const runtimes = [["bun", process.execPath], ["node", "node"]] as const;
+for (const [runtime, command] of runtimes) for (const platform of ["darwin", "linux"]) {
+  test(`standalone ${platform} bundle on ${runtime}: registration, static read, missing credentials and confirmation`, async () => {
     const temp = await mkdtemp(join(tmpdir(), "nycu plugin "));
     const client = new Client({ name: "nycu-test", version: "1" });
     try {
-      for (const dir of ["dist", "scripts", "lib"]) await cp(new URL("../" + dir, import.meta.url), join(temp, dir), { recursive: true });
+      for (const dir of ["dist", "scripts", "lib", "package.json"]) await cp(new URL("../" + dir, import.meta.url), join(temp, dir), { recursive: true });
       const env = Object.fromEntries(Object.entries(process.env).filter(([key, value]) => value !== undefined && !key.startsWith("NYCU_") && !key.startsWith("UTILS_"))) as Record<string,string>;
       Object.assign(env, { XDG_CONFIG_HOME: join(temp, "config"), NYCU_FORCE_PLATFORM: platform });
-      await client.connect(new StdioClientTransport({ command: process.execPath, args: [join(temp, "dist/server.js")], cwd: temp, env, stderr: "pipe" }));
+      await client.connect(new StdioClientTransport({ command, args: [join(temp, "dist/server.js")], cwd: temp, env, stderr: "pipe" }));
+      expect(client.getInstructions()).toContain("npx -y @zyx1121/nycu init");
       const listed = await client.listTools();
       expect(listed.tools).toHaveLength(platform === "darwin" ? 28 : 25);
       const result = await client.callTool({ name: "timetable_get_periods", arguments: {} });

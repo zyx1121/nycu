@@ -1,0 +1,33 @@
+name: Support a new NYCU system
+description: Ask for tools for an NYCU website the server does not cover yet.
+labels: [new-system]
+body:
+  - type: input
+    id: url
+    attributes:
+      label: URL
+      description: The system's address.
+      placeholder: https://example.nycu.edu.tw/
+    validations:
+      required: true
+  - type: textarea
+    id: needs
+    attributes:
+      label: What a student needs there
+      description: The questions an agent should answer with it, such as "which courses still have seats".
+    validations:
+      required: true
+  - type: dropdown
+    id: login
+    attributes:
+      label: Login
+      options: [Portal single sign-on, Its own account, No login, Not sure]
+    validations:
+      required: true
+  - type: checkboxes
+    id: reads
+    attributes:
+      label: Scope
+      options:
+        - label: Read-only tools are enough. Write tools (register, cancel, change) need a separate proposal.
+          required: true

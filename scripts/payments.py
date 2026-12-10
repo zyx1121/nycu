@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["typer", "rich", "playwright>=1.57"]
+# dependencies = ["typer", "rich", "playwright>=1.57", "keyring>=25"]
 # ///
 """NYCU payment inquiry atom: what the university paid you, and why.
 

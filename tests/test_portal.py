@@ -12,7 +12,18 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))
+import os
+
+# Keep the tests away from the real credential store and config directory.
+os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp()
+os.environ["NYCU_CREDENTIAL_STORE"] = "file"
 import _nycu_portal as portal
+import _store
+import importlib.util
+
+_spec = importlib.util.spec_from_file_location("nycu_init", Path(__file__).resolve().parent.parent / "scripts" / "init.py")
+nycu_init = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(nycu_init)
 
 
 class PortalRefreshTest(unittest.TestCase):
@@ -54,6 +65,48 @@ class PortalRefreshTest(unittest.TestCase):
             with self.assertRaisesRegex(portal.PortalError, "requires a campus IP"):
                 portal.relay("example")
             token.assert_called_once_with()
+
+
+class InitStoreTest(unittest.TestCase):
+    def setUp(self):
+        _store.delete_all()
+
+    def tearDown(self):
+        _store.delete_all()
+
+    def test_store_round_trip_uses_a_private_file(self):
+        where = _store.put("portal", "s1234", "fake-pass")
+        self.assertEqual(where, str(_store.file_path()))
+        self.assertEqual(_store.file_path().stat().st_mode & 0o777, 0o600)
+        self.assertEqual(portal.secret("kilo/nycu-portal"), ("s1234", "fake-pass"))
+
+    def test_store_wins_over_the_older_sources(self):
+        _store.put("totp", "s1234", "otpauth://totp/x?secret=JBSWY3DPEHPK3PXP")
+        with patch.object(portal, "_keychain") as keychain, patch.object(portal, "_kilo_secret") as kilo:
+            self.assertEqual(portal.secret("kilo/nycu-totp")[0], "s1234")
+            keychain.assert_not_called()
+            kilo.assert_not_called()
+
+    def test_nothing_stored_points_at_init(self):
+        with patch.object(portal.sys, "platform", "linux"), patch.object(portal.shutil, "which", return_value=None), patch.object(portal.Path, "home", return_value=Path(tempfile.mkdtemp())):
+            with self.assertRaisesRegex(portal.PortalError, "credentials missing") as ctx:
+                portal.secret("kilo/nycu-portal")
+            self.assertIn("npx -y @zyx1121/nycu init", ctx.exception.hint)
+
+    def test_delete_all_removes_the_file(self):
+        _store.put("portal", "s1234", "fake-pass")
+        self.assertEqual(_store.delete_all(), [str(_store.file_path())])
+        self.assertIsNone(_store.get("portal"))
+
+    def test_totp_accepts_a_uri_or_a_bare_secret(self):
+        uri = "otpauth://totp/NYCU:s1234?secret=JBSWY3DPEHPK3PXP&issuer=NYCU"
+        self.assertEqual(nycu_init.normalize_totp(uri, "s1234"), uri)
+        built = nycu_init.normalize_totp("jbsw y3dp ehpk 3pxp", "s1234")
+        self.assertIn("secret=JBSWY3DPEHPK3PXP", built)
+        self.assertEqual(len(portal.totp(built)), 6)
+        for bad in ("", "not base32!", "otpauth://totp/x?issuer=NYCU", "otpauth-migration://offline?data=abc"):
+            with self.assertRaises(ValueError):
+                nycu_init.normalize_totp(bad, "s1234")
 
 
 class SecretStoreTest(unittest.TestCase):

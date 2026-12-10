@@ -103,7 +103,7 @@ def _load_creds() -> dict:
         fail(
             "not logged in",
             why=f"no config at {p}",
-            hint="run `uv run scripts/e3p.py login` to obtain a token",
+            hint="run `npx -y @zyx1121/nycu init` (or `npx -y @zyx1121/nycu login e3`) in your own terminal",
         )
     return json.loads(p.read_text())
 
@@ -161,7 +161,7 @@ def _ws(function: str, *, _creds: Optional[dict] = None, **params) -> Any:
         ec = result.get("errorcode", "?")
         msg = result.get("message", "")
         if ec in ("invalidtoken", "accessexception"):
-            fail("invalid or expired token", why=msg, hint="run `uv run scripts/e3p.py login` to refresh")
+            fail("invalid or expired token", why=msg, hint="run `npx -y @zyx1121/nycu login e3` in your own terminal to refresh")
         fail(
             f"e3p WS error: {ec}",
             why=msg,
@@ -185,7 +185,7 @@ def _fmt_ts(ts: Optional[int], fmt: str = "%Y-%m-%d %H:%M") -> str:
 @app.command(help="Exchange username/password for a WS token; store at ~/.config/nycu/e3p.json.")
 def login(
     username: str = typer.Option(..., "--username", "-u", prompt=True, help="Moodle login (often student ID, not display username)"),
-    password: str = typer.Option(..., "--password", "-p", prompt=True, hide_input=True),
+    password: str = typer.Option(..., "--password", "-p", prompt=True, hide_input=True, envvar="NYCU_E3P_PASSWORD", show_envvar=False),
     base: str = typer.Option(BASE_DEFAULT, "--base", help="Moodle site root"),
     service: str = typer.Option(SERVICE_DEFAULT, "--service", help="WS service shortname"),
 ) -> None:
@@ -258,7 +258,7 @@ def courses(
 ) -> None:
     creds = _load_creds()
     if not creds.get("userid"):
-        fail("missing userid", why="env-only creds without NYCU_E3P_USERID", hint="set NYCU_E3P_USERID or run `uv run scripts/e3p.py login`")
+        fail("missing userid", why="env-only creds without NYCU_E3P_USERID", hint="set NYCU_E3P_USERID or run `npx -y @zyx1121/nycu login e3`")
     data = _ws("core_enrol_get_users_courses", userid=creds["userid"], _creds=creds)
     if not show_hidden:
         data = [c for c in data if c.get("visible", 1)]
@@ -300,7 +300,7 @@ def assignments(
         course_ids = [courseid]
     else:
         if not creds.get("userid"):
-            fail("missing userid", hint="set NYCU_E3P_USERID or run `uv run scripts/e3p.py login`")
+            fail("missing userid", hint="set NYCU_E3P_USERID or run `npx -y @zyx1121/nycu login e3`")
         cs = _ws("core_enrol_get_users_courses", userid=creds["userid"], _creds=creds)
         course_ids = [c["id"] for c in cs]
 
@@ -405,7 +405,7 @@ def due(
 def submission(assignid: int = typer.Argument(..., help="Assignment ID (from `assignments` output)")) -> None:
     creds = _load_creds()
     if not creds.get("userid"):
-        fail("missing userid", hint="set NYCU_E3P_USERID or run `uv run scripts/e3p.py login`")
+        fail("missing userid", hint="set NYCU_E3P_USERID or run `npx -y @zyx1121/nycu login e3`")
     s = _ws("mod_assign_get_submission_status", assignid=assignid, userid=creds["userid"], _creds=creds)
     last = s.get("lastattempt") or {}
     sub = last.get("submission") or {}
@@ -464,7 +464,7 @@ def grades(
 ) -> None:
     creds = _load_creds()
     if not creds.get("userid"):
-        fail("missing userid", hint="set NYCU_E3P_USERID or run `uv run scripts/e3p.py login`")
+        fail("missing userid", hint="set NYCU_E3P_USERID or run `npx -y @zyx1121/nycu login e3`")
     if courseid:
         ids = [courseid]
     else:
@@ -535,7 +535,7 @@ def _visible_course_ids(creds: dict, courseid: Optional[int]) -> list[int]:
     if courseid:
         return [courseid]
     if not creds.get("userid"):
-        fail("missing userid", hint="set NYCU_E3P_USERID or run `uv run scripts/e3p.py login`")
+        fail("missing userid", hint="set NYCU_E3P_USERID or run `npx -y @zyx1121/nycu login e3`")
     cs = _ws("core_enrol_get_users_courses", userid=creds["userid"], _creds=creds)
     return [c["id"] for c in cs if c.get("visible", 1)]
 
@@ -686,7 +686,7 @@ def notifications(
 ) -> None:
     creds = _load_creds()
     if not creds.get("userid"):
-        fail("missing userid", hint="set NYCU_E3P_USERID or run `uv run scripts/e3p.py login`")
+        fail("missing userid", hint="set NYCU_E3P_USERID or run `npx -y @zyx1121/nycu login e3`")
     res = _ws("message_popup_get_popup_notifications", useridto=creds["userid"], newestfirst=1, limit=limit, offset=0, _creds=creds)
     rows = [
         {

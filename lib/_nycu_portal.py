@@ -25,6 +25,7 @@ import ssl
 import subprocess
 import sys
 import time
+import _store
 from _paths import config_path
 from pathlib import Path
 from typing import Any, Optional
@@ -80,27 +81,39 @@ def scrub(text: Optional[str], *secrets: str) -> Optional[str]:
 
 # ── credentials ──────────────────────────────────────────────────
 # Secret names: the portal password and the otpauth:// TOTP URI, both with
-# the student id as the account. On macOS they are Keychain services; on
-# Linux they live in the kilo secrets store (`kilo-secrets get`).
+# the student id as the account. `nycu init` writes them to the store in
+# _store.py (OS credential store, or a mode 600 file). The older macOS
+# Keychain items and the kilo secrets store on Linux still work.
 PORTAL_SERVICE = "kilo/nycu-portal"
 TOTP_SERVICE = "kilo/nycu-totp"
+INIT_HINT = "run `npx -y @zyx1121/nycu init` in your own terminal; it asks for the secrets there, never in chat"
 
 
 def creds() -> tuple[str, str, str]:
-    """Return (account, password, totp_uri) from the Keychain or the kilo secrets store."""
+    """Return (account, password, totp_uri) from the credential store."""
     account, password = secret(PORTAL_SERVICE)
     _, totp_uri = secret(TOTP_SERVICE)
     return account, password, totp_uri
 
 
 def secret(service: str, need_account: bool = True) -> tuple[str, str]:
-    """Return (account, value) of one secret: Keychain on macOS, kilo secrets store elsewhere.
+    """Return (account, value) of one secret.
 
-    With need_account=False a secret without an account gives "" as the account.
+    Order: the store `nycu init` writes, then the macOS Keychain item or
+    the kilo secrets store under the older name. With need_account=False a
+    secret without an account gives "" as the account.
     """
-    if sys.platform == "darwin":
-        return _keychain(service, need_account)
-    return _kilo_secret(service, need_account)
+    stored = _store.get(_store.LEGACY_NAMES.get(service, service))
+    if stored and (stored[0] or not need_account):
+        return stored
+    try:
+        if sys.platform == "darwin":
+            return _keychain(service, need_account)
+        if shutil.which("kilo-secrets") or (Path.home() / ".local/bin/kilo-secrets").exists():
+            return _kilo_secret(service, need_account)
+    except PortalError as e:
+        raise PortalError(e.message, why=e.why, hint=INIT_HINT) from e
+    raise PortalError("nycu credentials missing", why=f"no stored secret for {_store.LEGACY_NAMES.get(service, service)}", hint=INIT_HINT)
 
 
 def _kilo_secret(service: str, need_account: bool = True) -> tuple[str, str]:
@@ -217,7 +230,7 @@ def login() -> str:
                     raise PortalError(
                         "portal login did not reach the 2FA step",
                         why=scrub(body[:600], password),
-                        hint="check the account/password in the Keychain or kilo secrets store, or that the portal UI hasn't changed",
+                        hint="check the student ID and password (rerun `npx -y @zyx1121/nycu init`), or the portal UI may have changed",
                     )
 
                 dialog.locator("input.el-input__inner").first.fill(totp(totp_uri))
@@ -233,7 +246,7 @@ def login() -> str:
         raise PortalError(
             "portal login failed",
             why=scrub(str(e), password),
-            hint="call `nycu_setup` to install Chromium, or check the account/password/TOTP secret in the Keychain or kilo secrets store",
+            hint="call `nycu_setup` to install Chromium, or rerun `npx -y @zyx1121/nycu init` to check the password and TOTP secret",
         ) from e
 
     tok = cookies.get("userToken")

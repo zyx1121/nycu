@@ -14,8 +14,7 @@ const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 export const paymentsTools: ToolboxTool[] = [
   scriptTool({
     name: "nycu_list_payments",
-    description:
-      "List what NYCU paid you between two dates, from the cashier's payment inquiry system: reimbursements and other cashier payments (kind cashier, with the voucher memo saying what each was for, the receiving bank and the account's last 4 digits) and payroll batches (kind salary, with the payroll name). Amounts in TWD. Use it to match bank deposits from the university.",
+    description: "Use to match bank deposits from NYCU; returns the cashier payments (with voucher memo, bank and the account's last 4 digits) and payroll batches between two dates, in TWD.",
     inputSchema: {
       from: day.optional().describe("First day, YYYY-MM-DD. Default: January 1 of this year."),
       to: day.optional().describe("Last day, YYYY-MM-DD. Default: today."),

@@ -1,0 +1,21 @@
+name: Feature request
+description: Improve an existing tool, the setup or the docs.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What you are trying to do, and what gets in the way.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: The change you have in mind, such as a new parameter or field.
+  - type: input
+    id: tools
+    attributes:
+      label: Tools affected
+      placeholder: e3p_list_assignments
