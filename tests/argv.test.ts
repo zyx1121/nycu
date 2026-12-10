@@ -63,4 +63,18 @@ describe("NYCU confirmation and argv compatibility", () => {
     expect((await runCaptured("e3p_list_assignments", { courseid: 123, status: true })).argv).toEqual(["assignments", "123", "--status"]);
     expect((await runCaptured("timetable_lookup_courses", { cos_ids: [123, "456"], acysem: "1151" })).argv).toEqual(["lookup", "123", "456", "--acysem", "1151"]);
   });
+  test("a missing uv returns a readable error instead of crashing", async () => {
+    setSpawnerForTests((() => {
+      const proc = Object.assign(new EventEmitter(), { stdout: null, stderr: null, kill() {} });
+      queueMicrotask(() => proc.emit("error", Object.assign(new Error("spawn uv ENOENT"), { code: "ENOENT" })));
+      return proc;
+    }) as unknown as Parameters<typeof setSpawnerForTests>[0]);
+    try {
+      const result = await getTool("timetable_get_periods").run({});
+      expect(result.isError).toBe(true);
+      expect(JSON.stringify(result.structuredContent)).toContain("Install uv");
+    } finally {
+      setSpawnerForTests();
+    }
+  });
 });

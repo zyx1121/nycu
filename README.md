@@ -68,7 +68,7 @@ You need [Node.js](https://nodejs.org) 20 or later and [uv](https://docs.astral.
 3. Installs Chromium for the portal login, logs in once, and gets an E3 token with the same password.
 4. Prints the install command for each client and marks the ones it found.
 
-**The TOTP secret**: the portal's two-step verification setup shows a QR code. Scan it with a QR reader to get the `otpauth://` URI, or copy the secret key shown next to it. init accepts either. Setting up two-step verification again replaces your old authenticator entry, so add the new one to your authenticator app too.
+**The TOTP secret**: it is the `otpauth://` URI inside the QR code the portal showed when you set up two-step verification. init accepts the URI or the base32 secret in it. Some authenticator apps can export it; otherwise look in the portal's two-step verification settings, and keep your authenticator app in step with any change there.
 
 **Salary system**: salaryweb has its own password, with your national ID number as the user name. init asks for it at the end, and you can skip it. salaryweb locks the account after 6 wrong passwords.
 

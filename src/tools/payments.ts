@@ -4,7 +4,7 @@ import { scriptTool, type ToolboxTool } from "../core/tool.ts";
 
 const script = "payments.py";
 /** Rides the nycu portal SSO layer: portal secrets + headless Chromium, macOS or Linux. Works off campus. */
-const requires = ["binary:uv"];
+const requires: string[] = [];
 const envelope = true;
 // Cold path is a ~25s portal login, then a browser sign-in to the payment system; the system sometimes stalls and is retried twice.
 const timeoutMs = 180000;

@@ -23,11 +23,11 @@ The secrets are the user's student ID, portal password and TOTP secret. They sta
    npx -y @zyx1121/nycu init
    ```
 
-   - In Claude Code, the user can type `! npx -y @zyx1121/nycu init` so it runs in their session with a real prompt.
+   - Not through the `!` prefix in Claude Code: hidden prompts there do not read the typed value.
    - init asks for the student ID, the password (hidden) and the TOTP secret (hidden).
 3. Tell the user where the TOTP secret comes from.
-   - It is the otpauth:// URI in the QR code of the NYCU portal's two-step verification setup, or the secret key text shown beside it.
-   - Re-enrolling two-step verification replaces the old authenticator entry, so the user should add the new one to their authenticator app too.
+   - It is the `otpauth://` URI inside the QR code the portal showed when they set up two-step verification, or the base32 secret in that URI.
+   - Some authenticator apps can export it. If theirs cannot, they need the portal's two-step verification settings; let them decide, because that changes their 2FA.
 4. Read the result init prints.
    - "Portal login works" and "E3 works" mean setup is done.
    - A portal failure prints a hint. Help with the hint, then have the user run init again.

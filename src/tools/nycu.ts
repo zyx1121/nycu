@@ -4,7 +4,7 @@ import { scriptTool, type ToolboxTool } from "../core/tool.ts";
 
 const script = "nycu.py";
 /** Reads the portal secrets (macOS Keychain, or the kilo secrets store on Linux) and drives headless Chromium. */
-const requires = ["binary:uv"];
+const requires: string[] = [];
 const envelope = true;
 const timeoutMs = 60000;
 

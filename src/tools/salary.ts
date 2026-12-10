@@ -4,7 +4,7 @@ import { scriptTool, type ToolboxTool } from "../core/tool.ts";
 
 const script = "salary.py";
 /** salaryweb's own account (secret kilo/nycu-salaryweb) + headless Chromium, macOS or Linux. Works off campus. */
-const requires = ["binary:uv"];
+const requires: string[] = [];
 const envelope = true;
 // One sign-in, one query, then one PDF pay slip per item, 8 at a time: about 45s for 3 years.
 const timeoutMs = 180000;

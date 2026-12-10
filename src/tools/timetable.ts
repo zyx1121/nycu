@@ -4,7 +4,7 @@ import { scriptTool, type ToolboxTool } from "../core/tool.ts";
 
 const script = "timetable.py";
 /** Pure HTTP against timetable.nycu.edu.tw; the only host dependency is the uv runtime. */
-const requires = ["binary:uv"];
+const requires: string[] = [];
 const envelope = true;
 const timeoutMs = 60000;
 

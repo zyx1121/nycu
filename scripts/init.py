@@ -166,8 +166,8 @@ def cmd_init(args: argparse.Namespace) -> int:
     if not password:
         say("A password is required.")
         return 1
-    say("TOTP: paste the otpauth:// URI from the portal's two-step verification QR code,")
-    say("      or the secret key shown next to it.")
+    say("TOTP: paste the otpauth:// URI from the QR code of your portal two-step verification,")
+    say("      or the base32 secret in it.")
     while True:
         try:
             uri = normalize_totp(ask("TOTP URI or secret (hidden): ", secret=True), account)

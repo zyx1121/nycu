@@ -35128,7 +35128,7 @@ function pushFlag(argv, flag, value) {
 
 // src/tools/e3p.ts
 var script = "e3p.py";
-var requires = ["binary:uv"];
+var requires = [];
 var envelope = true;
 var timeoutMs = 60000;
 var read = { readOnlyHint: true, openWorldHint: true };
@@ -35355,7 +35355,7 @@ var e3pTools = [
 
 // src/tools/nycu.ts
 var script2 = "nycu.py";
-var requires2 = ["binary:uv"];
+var requires2 = [];
 var envelope2 = true;
 var timeoutMs2 = 60000;
 var read2 = { readOnlyHint: true, openWorldHint: true };
@@ -35423,7 +35423,7 @@ var nycuTools = [
 
 // src/tools/parttime.ts
 var script3 = "parttime.py";
-var requires3 = ["platform:darwin", "binary:uv"];
+var requires3 = ["platform:darwin"];
 var envelope3 = true;
 var timeoutMs3 = 180000;
 var read3 = { readOnlyHint: true, openWorldHint: true };
@@ -35485,7 +35485,7 @@ var parttimeTools = [
 
 // src/tools/payments.ts
 var script4 = "payments.py";
-var requires4 = ["binary:uv"];
+var requires4 = [];
 var envelope4 = true;
 var timeoutMs4 = 180000;
 var day = exports_external.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -35515,7 +35515,7 @@ var paymentsTools = [
 
 // src/tools/salary.ts
 var script5 = "salary.py";
-var requires5 = ["binary:uv"];
+var requires5 = [];
 var envelope5 = true;
 var timeoutMs5 = 180000;
 var day2 = exports_external.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -35546,7 +35546,7 @@ var salaryTools = [
 
 // src/tools/timetable.ts
 var script6 = "timetable.py";
-var requires6 = ["binary:uv"];
+var requires6 = [];
 var envelope6 = true;
 var timeoutMs6 = 60000;
 var read4 = { readOnlyHint: true, openWorldHint: true };

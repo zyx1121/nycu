@@ -17,8 +17,11 @@ test("macOS registers 28 tools; Linux registers all but the 3 attendance tools",
 });
 test("failed dependency probes hide tools without crashing the server", async () => {
   const selected = await selectRunnableTools(allTools, { check: async () => { throw Error("missing dependency"); } });
-  expect(selected.registered).toHaveLength(0);
-  expect(selected.hidden).toHaveLength(28);
+  expect(selected.registered).toHaveLength(25);
+  expect(selected.hidden.map(t => t.tool).sort()).toEqual(["parttime_get_status", "parttime_sign_in", "parttime_sign_out"]);
+});
+test("a host without uv still lists the tools, so the client can show why calls fail", () => {
+  for (const tool of allTools) expect(tool.requires ?? []).not.toContain("binary:uv");
 });
 test("tool names stay unique and destructive operations retain confirmation", () => {
   expect(new Set(allTools.map(t => t.name)).size).toBe(28);

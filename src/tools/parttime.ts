@@ -4,7 +4,7 @@ import { scriptTool, type ToolboxTool } from "../core/tool.ts";
 
 const script = "parttime.py";
 /** Rides the nycu portal SSO layer: Keychain + headless Chromium, macOS only. Also requires a campus IP. */
-const requires = ["platform:darwin", "binary:uv"];
+const requires = ["platform:darwin"];
 const envelope = true;
 // Cold path is a ~25s Chromium login plus a relay and (for sign-in/out) two
 // postbacks and a re-fetch to verify the commit; 60s was too tight.

@@ -4,7 +4,7 @@ import { scriptTool, type ToolboxTool } from "../core/tool.ts";
 
 const script = "e3p.py";
 /** Pure HTTP against Moodle; the only host dependency is the uv runtime. */
-const requires = ["binary:uv"];
+const requires: string[] = [];
 const envelope = true;
 const timeoutMs = 60000;
 
