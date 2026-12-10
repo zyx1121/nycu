@@ -112,7 +112,7 @@ export const e3pTools: ToolboxTool[] = [
   }),
   scriptTool({
     name: "e3p_get_discussion",
-    description: "Use to read a whole forum thread after e3p_list_announcements; returns every post oldest first with parentid, full text and attachment URLs.",
+    description: "Use to read a whole forum thread after e3p_list_announcements or e3p_list_discussions; returns every post oldest first with parentid, full text and attachment URLs.",
     inputSchema: { discussionid: z.number().describe("Discussion ID.") },
     annotations: read,
     script,
@@ -120,6 +120,25 @@ export const e3pTools: ToolboxTool[] = [
     envelope,
     timeoutMs,
     buildArgs: (input) => ["discussion", String(input.discussionid)],
+  }),
+  scriptTool({
+    name: "e3p_list_discussions",
+    description: "Use to find threads in a course's forums (Q&A and general forums, not only announcements); returns each discussion id for e3p_get_discussion with forum, subject, replies, unread count and last post time.",
+    inputSchema: {
+      courseid: z.number().optional().describe("Course ID. Omit for all visible courses."),
+      limit: z.number().optional().describe("Maximum discussions per forum. Default: 20."),
+    },
+    annotations: read,
+    script,
+    requires,
+    envelope,
+    timeoutMs,
+    buildArgs: (input) => {
+      const argv = ["discussions"];
+      if (input.courseid !== undefined) argv.push(String(input.courseid));
+      pushFlag(argv, "--limit", input.limit);
+      return argv;
+    },
   }),
   scriptTool({
     name: "e3p_list_updates",
@@ -183,7 +202,7 @@ export const e3pTools: ToolboxTool[] = [
   }),
   scriptTool({
     name: "e3p_get_submission",
-    description: "Use to check one assignment's submission; returns its detailed submission and grading status.",
+    description: "Use to check one assignment's submission and the teacher's feedback; returns submission status, grading status, submitted files, grade, and feedback comments and files.",
     inputSchema: { assignid: z.number().describe("Assignment ID.") },
     annotations: read,
     script,
@@ -194,7 +213,7 @@ export const e3pTools: ToolboxTool[] = [
   }),
   scriptTool({
     name: "e3p_list_grades",
-    description: "Use to check grades; returns the gradebook items of one course or all courses, where grades not yet released read as empty.",
+    description: "Use to check grades; returns the gradebook items of one course or all courses, where grades not yet released read as empty and courses that refuse grade access are listed in metadata.skipped.",
     inputSchema: { courseid: z.number().optional().describe("Course ID. Omit for all courses.") },
     annotations: read,
     script,
@@ -210,7 +229,7 @@ export const e3pTools: ToolboxTool[] = [
   }),
   scriptTool({
     name: "e3p_get_content",
-    description: "Use to browse a course's materials; returns the course outline with sections, activities and file URLs for e3p_download_file, truncated for long semesters.",
+    description: "Use to browse a course's materials; returns each section's activities with their files (name, size, type, URL for e3p_download_file) and open and due dates, truncated for long semesters.",
     inputSchema: { courseid: z.number().describe("Course ID.") },
     annotations: read,
     script,
@@ -222,8 +241,8 @@ export const e3pTools: ToolboxTool[] = [
   }),
   scriptTool({
     name: "e3p_download_file",
-    description: "Use to save an E3 file whose pluginfile.php URL came from another e3p tool; returns the saved file, since a plain fetch of that URL only gets a login page.",
-    inputSchema: { url: z.string().describe("pluginfile.php URL."), out: z.string().optional().describe("Output path. Default: URL basename.") },
+    description: "Use to save an E3 file whose pluginfile.php URL came from another e3p tool; returns the absolute path of the saved file (never overwriting), since a plain fetch of that URL only gets a login page.",
+    inputSchema: { url: z.string().describe("pluginfile.php URL."), out: z.string().optional().describe("File or directory. Default: ~/Downloads, else the server's working directory.") },
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
     script,
     requires,

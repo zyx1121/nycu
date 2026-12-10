@@ -367,6 +367,12 @@ def api(path: str, *, _retried: bool = False, **form) -> dict:
     tok, _source = token()
     form["token"] = tok
     raw = _post_form(API + path, form)
+    if not raw.strip():
+        raise PortalError(
+            f"nycu portal: {path} returned nothing",
+            why="the portal answered with an empty body",
+            hint="this is on the portal's side; try again later",
+        )
     try:
         result = json.loads(raw)
     except json.JSONDecodeError:

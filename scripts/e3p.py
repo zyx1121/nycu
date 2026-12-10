@@ -48,7 +48,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode, urlsplit, urlunsplit, parse_qsl
+from urllib.parse import parse_qsl, unquote, urlencode, urlsplit, urlunsplit
 from urllib.request import Request, urlopen, build_opener, HTTPRedirectHandler, HTTPSHandler
 
 # NYCU's e3p cert chain is missing the Subject Key Identifier extension, which
@@ -145,8 +145,18 @@ def _flatten(params: dict) -> list[tuple[str, str]]:
     return out
 
 
-def _ws(function: str, *, _creds: Optional[dict] = None, **params) -> Any:
-    """Call a Moodle WS function. Raises via fail() on transport or WS errors."""
+class WSError(Exception):
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+
+
+def _ws(function: str, *, _creds: Optional[dict] = None, _soft: bool = False, **params) -> Any:
+    """Call a Moodle WS function. Raises via fail() on transport or WS errors.
+
+    With _soft, a WS error other than a bad token raises WSError instead, so a
+    caller looping over courses can skip the one that refuses.
+    """
     creds = _creds or _load_creds()
     base = creds["base"].rstrip("/")
     url = f"{base}/webservice/rest/server.php"
@@ -162,12 +172,22 @@ def _ws(function: str, *, _creds: Optional[dict] = None, **params) -> Any:
         msg = result.get("message", "")
         if ec in ("invalidtoken", "accessexception"):
             fail("invalid or expired token", why=msg, hint="run `npx -y @zyx1121/nycu login e3` in your own terminal to refresh")
+        if _soft:
+            raise WSError(ec, msg)
         fail(
             f"e3p WS error: {ec}",
             why=msg,
             hint=f"'{function}' was rejected; check the id arguments, or that you are enrolled in that course",
         )
     return result
+
+
+def _num(value: Any) -> Any:
+    """'85.00000' -> 85.0; anything not numeric passes through."""
+    try:
+        return float(value) if isinstance(value, str) and value.strip() else value
+    except ValueError:
+        return value
 
 
 def _strip_html(s: str) -> str:
@@ -325,9 +345,10 @@ def assignments(
             }
             if status and creds.get("userid"):
                 s = _ws("mod_assign_get_submission_status", assignid=a["id"], userid=creds["userid"], _creds=creds)
-                sub = (s.get("lastattempt") or {}).get("submission") or {}
+                last = s.get("lastattempt") or {}
+                sub = last.get("submission") or {}
                 entry["submission_status"] = sub.get("status")
-                entry["grading_status"] = sub.get("gradingstatus")
+                entry["grading_status"] = last.get("gradingstatus") or sub.get("gradingstatus")
                 entry["timemodified"] = sub.get("timemodified")
             items.append(entry)
 
@@ -430,11 +451,28 @@ def submission(assignid: int = typer.Argument(..., help="Assignment ID (from `as
 
     fb = s.get("feedback") or {}
     grade_val = (fb.get("grade") or {}).get("grade")
+    feedback = None
+    if fb:
+        comments: Optional[str] = None
+        feedback_files: list[dict] = []
+        for plugin in fb.get("plugins", []):
+            for area in plugin.get("editorfields", []) or []:
+                if txt := area.get("text"):
+                    comments = _html_to_text(txt)
+            for area in plugin.get("fileareas", []) or []:
+                for f in area.get("files", []) or []:
+                    feedback_files.append({"name": f.get("filename"), "size": f.get("filesize"), "url": f.get("fileurl")})
+        feedback = {
+            "grade": _strip_html(fb.get("gradefordisplay") or "") or None,
+            "graded_at": fb.get("gradeddate") or (fb.get("grade") or {}).get("timemodified"),
+            "comments": comments,
+            "files": feedback_files,
+        }
 
     out = {
         "assignid": assignid,
         "status": sub.get("status"),
-        "grading_status": sub.get("gradingstatus"),
+        "grading_status": last.get("gradingstatus") or sub.get("gradingstatus"),
         "timecreated": sub.get("timecreated"),
         "timemodified": sub.get("timemodified"),
         "can_edit": last.get("canedit"),
@@ -442,7 +480,11 @@ def submission(assignid: int = typer.Argument(..., help="Assignment ID (from `as
         "graded": last.get("graded"),
         "files": files,
         "text": text,
-        "grade": grade_val,
+        # Moodle stores "-1.00000" for "no grade yet".
+        "grade": None if isinstance(_num(grade_val), float) and _num(grade_val) < 0 else _num(grade_val),
+        "feedback": feedback,
+        "extension_due": last.get("extensionduedate") or None,
+        "locked": last.get("locked"),
     }
 
     def human(d, _m):
@@ -474,8 +516,13 @@ def grades(
         cs = _ws("core_enrol_get_users_courses", userid=creds["userid"], _creds=creds)
         ids = [c["id"] for c in cs]
     out: list[dict] = []
+    skipped: list[dict] = []
     for cid in ids:
-        r = _ws("gradereport_user_get_grade_items", courseid=cid, userid=creds["userid"], _creds=creds)
+        try:
+            r = _ws("gradereport_user_get_grade_items", courseid=cid, userid=creds["userid"], _creds=creds, _soft=bool(not courseid))
+        except WSError as e:
+            skipped.append({"courseid": cid, "reason": e.code})
+            continue
         for course in r.get("usergrades", []):
             for item in course.get("gradeitems", []):
                 out.append({
@@ -501,7 +548,7 @@ def grades(
             t.add_row(str(r["courseid"]), (r["item"] or "-")[:50], g, mx, r.get("percentage") or "-")
         console.print(t)
 
-    emit(out, {"count": len(out)}, human=human)
+    emit(out, {"count": len(out), "skipped": skipped}, human=human)
 
 
 # ── content ─────────────────────────────────────────────────────
@@ -518,6 +565,12 @@ def content(courseid: int = typer.Argument(...)) -> None:
                 "cmid": m.get("id"),
                 "instance": m.get("instance"),
                 "url": m.get("url"),
+                "description": _html_to_text(m.get("description") or "") or None,
+                "dates": {d.get("dataid") or d.get("label"): d.get("timestamp") for d in (m.get("dates") or []) if d.get("timestamp")} or None,
+                "files": [
+                    {"name": c.get("filename"), "size": c.get("filesize"), "mimetype": c.get("mimetype"), "modified": c.get("timemodified"), "url": c.get("fileurl")}
+                    for c in (m.get("contents") or []) if c.get("type") == "file" and c.get("fileurl")
+                ],
             })
 
     def human(d, _m):
@@ -566,10 +619,13 @@ def announcements(
     forums = _ws("mod_forum_get_forums_by_courses", courseids=course_ids, _creds=creds)
     since = int(datetime.now().timestamp()) - days * 86400
     rows: list[dict] = []
+    truncated: list[int] = []
     for f in forums:
         if f.get("type") != "news":
             continue
         res = _ws("mod_forum_get_forum_discussions", forumid=f["id"], sortorder=1, page=0, perpage=limit, _creds=creds)
+        if len(res.get("discussions", [])) >= limit:
+            truncated.append(f["course"])
         for x in res.get("discussions", []):
             # Pinned posts sort first regardless of age, so filter rather than stop early.
             posted = x.get("created") or x.get("timemodified") or 0
@@ -602,7 +658,56 @@ def announcements(
             t.add_row(_fmt_ts(r["created"], "%m/%d %H:%M"), str(r["courseid"]), r["subject"] or "-", r["author"] or "-")
         console.print(t)
 
-    emit(rows, {"count": len(rows), "days": days}, human=human)
+    emit(rows, {"count": len(rows), "days": days, "truncated_courses": truncated}, human=human)
+
+
+@app.command(help="Discussions in a course's forums (all forum types, announcements included), newest activity first.")
+def discussions(
+    courseid: Optional[int] = typer.Argument(None, help="Course ID; omit for all visible enrolled courses"),
+    limit: int = typer.Option(20, "--limit", "-n", help="Maximum discussions per forum"),
+) -> None:
+    creds = _load_creds()
+    course_ids = _visible_course_ids(creds, courseid)
+    if not course_ids:
+        emit([], {"count": 0}, human=lambda d, _m: console.print("no courses"))
+        return
+    forums = _ws("mod_forum_get_forums_by_courses", courseids=course_ids, _creds=creds)
+    rows: list[dict] = []
+    truncated: list[int] = []
+    for f in forums:
+        res = _ws("mod_forum_get_forum_discussions", forumid=f["id"], sortorder=1, page=0, perpage=limit, _creds=creds)
+        found = res.get("discussions", [])
+        if len(found) >= limit:
+            truncated.append(f["id"])
+        for x in found:
+            rows.append({
+                "courseid": f["course"],
+                "forumid": f["id"],
+                "forum": f.get("name"),
+                "forum_type": f.get("type"),
+                "discussionid": x.get("discussion"),
+                "subject": x.get("subject") or x.get("name"),
+                "author": x.get("userfullname"),
+                "created": x.get("created"),
+                "last_post": x.get("timemodified"),
+                "replies": x.get("numreplies"),
+                "unread": x.get("numunread"),
+                "pinned": bool(x.get("pinned")),
+                "url": f"{creds['base'].rstrip('/')}/mod/forum/discuss.php?d={x.get('discussion')}",
+            })
+    rows.sort(key=lambda r: r["last_post"] or 0, reverse=True)
+
+    def human(d, _m):
+        t = Table(show_header=True, header_style="bold")
+        t.add_column("Last post")
+        t.add_column("Forum")
+        t.add_column("Subject")
+        t.add_column("Replies", justify="right")
+        for r in d:
+            t.add_row(_fmt_ts(r["last_post"], "%m/%d %H:%M"), (r["forum"] or "-")[:20], r["subject"] or "-", str(r["replies"] or 0))
+        console.print(t)
+
+    emit(rows, {"count": len(rows), "forums": len(forums), "truncated_forums": truncated}, human=human)
 
 
 # ── discussion ──────────────────────────────────────────────────
@@ -797,10 +902,26 @@ class _DownloadRedirect(HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
+def _download_target(out: Optional[Path], name: str) -> Path:
+    """Absolute path to write. A directory or no --out gets the file name; an existing file gets a numbered name."""
+    name = Path(name).name
+    if out is None:
+        downloads = Path.home() / "Downloads"
+        out = downloads if downloads.is_dir() else Path.cwd()
+    out = out.expanduser().resolve()
+    target = out / name if out.is_dir() else out
+    stem, suffix, n = target.stem, target.suffix, 1
+    while target.exists():
+        target = target.with_name(f"{stem} ({n}){suffix}")
+        n += 1
+    target.parent.mkdir(parents=True, exist_ok=True)
+    return target
+
+
 @app.command(help="Download a Moodle pluginfile URL (auto-injects your token).")
 def download(
     url: str = typer.Argument(..., help="https://.../webservice/pluginfile.php/... URL"),
-    out: Optional[Path] = typer.Option(None, "--out", "-o", help="Output path (default: basename)"),
+    out: Optional[Path] = typer.Option(None, "--out", "-o", help="File or directory. Default: ~/Downloads, else the working directory. Never overwrites."),
 ) -> None:
     creds = _load_creds()
     try:
@@ -810,7 +931,7 @@ def download(
     parts = urlsplit(url)
     query = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True) if k != "token"]
     full = urlunsplit(parts._replace(query=urlencode(query + [("token", creds["token"])]), fragment=""))
-    target = out or Path(parts.path.rsplit("/", 1)[-1])
+    target = _download_target(out, unquote(parts.path.rsplit("/", 1)[-1]) or "e3-file")
     try:
         opener = build_opener(HTTPSHandler(context=_SSL_CTX), _DownloadRedirect(creds["base"]))
         with opener.open(Request(full, headers={"User-Agent": "nycu-e3p/1.0"}), timeout=60) as resp:
@@ -821,7 +942,7 @@ def download(
              hint="Check connectivity, the configured Moodle site and file access permissions.")
     size = target.stat().st_size
     emit(
-        {"path": str(target), "size": size},
+        {"path": str(target), "name": target.name, "size": size},
         human=lambda d, _m: console.print(f"[green]✓[/] {d['path']} ({d['size']:,}b)"),
     )
 

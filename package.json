@@ -1,7 +1,7 @@
 {
   "name": "@zyx1121/nycu",
   "version": "0.8.0",
-  "description": "MCP server for NYCU (陽明交大) students: E3 coursework, course timetable, portal, attendance, payments and salary, with credentials kept on your own machine.",
+  "description": "MCP server for NYCU (陽明交大) students: E3, timetable, grades, course selection, leave, phone directory, portal, attendance, payments and salary, with credentials kept on your own machine.",
   "keywords": [
     "nycu",
     "陽明交大",
@@ -48,7 +48,7 @@
   "scripts": {
     "build": "bun run scripts/build.ts",
     "typecheck": "tsc --noEmit",
-    "test": "bun test && uv run tests/test_config.py && uv run tests/test_parttime.py && uv run tests/test_payments.py && uv run tests/test_salary.py && uv run tests/test_e3p.py && uv run tests/test_portal.py",
+    "test": "bun test && uv run tests/test_config.py && uv run tests/test_parttime.py && uv run tests/test_payments.py && uv run tests/test_salary.py && uv run tests/test_e3p.py && uv run tests/test_portal.py && uv run tests/test_campus.py",
     "check": "bun run build && bun run typecheck && bun run test"
   },
   "devDependencies": {

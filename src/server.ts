@@ -21,6 +21,8 @@ const HELP = `Usage: npx -y @zyx1121/nycu [command]
   init           store your NYCU secrets, test a login, print the client config
   login e3       get an E3 token with other E3 credentials
   reset          remove the stored secrets and login tokens
+  parttime ...   part-time attendance: status, sign-in --yes, sign-out --yes
+                 (add --dry-run to stop before submitting; see docs/parttime-schedule.md)
   --version      print the version
 `;
 
@@ -35,8 +37,8 @@ if (command === "--version" || command === "-v") {
   console.log(version);
 } else if (command === "--help" || command === "-h" || command === "help") {
   console.log(HELP);
-} else if (command === "init" || command === "login" || command === "reset") {
-  const [bin, ...args] = scriptArgv("init.py", process.argv.slice(2));
+} else if (command === "init" || command === "login" || command === "reset" || command === "parttime") {
+  const [bin, ...args] = command === "parttime" ? scriptArgv("parttime.py", process.argv.slice(3)) : scriptArgv("init.py", process.argv.slice(2));
   const result = spawnSync(bin!, args, { stdio: "inherit", env: augmentedEnv() as NodeJS.ProcessEnv });
   if (result.error) {
     console.error("nycu needs uv to run its Python scripts. Install it: https://docs.astral.sh/uv/getting-started/installation/");

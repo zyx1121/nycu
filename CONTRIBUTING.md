@@ -27,7 +27,9 @@ To try your build in a client, point it at your clone:
 claude mcp add nycu-dev -- node /path/to/nycu/dist/server.js
 ```
 
-Commit the rebuilt `dist/server.js`, `.claude-plugin/plugin.json` and `.mcp.json`. CI fails when they differ from a fresh build, and another Bun version builds a different `dist/server.js`.
+After any change, run `bun run build` and commit `dist/server.js`, because CI checks that the bundle is current.
+
+Commit the rebuilt `.claude-plugin/plugin.json` and `.mcp.json` too. CI fails when they differ from a fresh build, and another Bun version builds a different `dist/server.js`.
 
 ## Add a new NYCU system
 

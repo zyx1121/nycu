@@ -8,6 +8,7 @@
 
 [![CI](https://img.shields.io/github/actions/workflow/status/zyx1121/nycu/check.yml?branch=main&style=flat-square&label=CI)](https://github.com/zyx1121/nycu/actions)
 [![npm](https://img.shields.io/npm/v/@zyx1121/nycu?style=flat-square)](https://www.npmjs.com/package/@zyx1121/nycu)
+[![Glama](https://img.shields.io/badge/Glama-MCP%20server-blue?style=flat-square)](https://glama.ai/mcp/servers/zyx1121/nycu)
 [![Contributions welcome](https://img.shields.io/badge/contributions-welcome-2ea44f?style=flat-square)](CONTRIBUTING.md)
 [![License](https://img.shields.io/github/license/zyx1121/nycu?style=flat-square)](LICENSE)
 
@@ -20,14 +21,18 @@ $ timetable_list_semesters
 {"data": ["1152", "1151", "114X", "1142", "1141", ...], "metadata": {"count": 83}}
 ```
 
-阳明交大的学生要在 E3、课表、门户网站和好几个校内系统之间切换。这个 MCP server 给 Claude、Codex、VS Code 和 Cursor 28 个工具，密码和 TOTP 密钥不会离开你的电脑。
+阳明交大的学生要在 E3、课表、门户网站和好几个校内系统之间切换。这个 MCP server 给 Claude、Codex、VS Code 和 Cursor 39 个工具，密码和 TOTP 密钥不会离开你的电脑。
 
 ## 功能
 
-- **读 E3**：课程、作业、期限、成绩、缴交纪录和教材下载(14 个工具)。
-- **查公开课表**：课程、上课时间和节次，不用登录(4 个工具)。
+- **读 E3**：课程、作业、期限、成绩、老师回馈、讨论区和教材下载(15 个工具)。
+- **查公开课表**：课程、上课时间、剩余名额和课纲，不用登录(5 个工具)。
+- **读注册组**：各学期平均与排名、各科成绩、在学证明(3 个工具)。
+- **读选课系统**：已选课程与名额、志愿、停修和选课时程(4 个工具)。
+- **查请假单**：待审、核准和退回的请假单(1 个工具)。
+- **查校内电话簿**：单位和人员的分机，不用登录(1 个工具)。
 - **使用门户网站登录**：通过阳明交大单一登录查身分、系统和活动(5 个工具)。
-- **兼任签到**：状态、签到和签退，有 `confirm` 和 `dry_run`(3 个工具，macOS)。
+- **兼任签到**：状态、签到和签退，有 `confirm` 和 `dry_run`(3 个工具，macOS)，另有[自选的调度范例](docs/parttime-schedule.md)。
 - **查学校付款**：出纳拨还(附传票摘要)和每月薪资(1 个工具)。
 - **查各类薪资入帐**：演讲费、差旅费等所得，来自薪资暨所得税系统(1 个工具)。
 
@@ -86,14 +91,21 @@ $ timetable_list_semesters
 
 | 服务 | 工具 | 需要 |
 |------|------|------|
-| E3 | `e3p_whoami`、`e3p_list_courses`、`e3p_list_assignments`、`e3p_list_due`、`e3p_list_announcements`、`e3p_get_discussion`、`e3p_list_updates`、`e3p_list_notifications`、`e3p_list_quizzes`、`e3p_get_submission`、`e3p_list_grades`、`e3p_get_content`、`e3p_download_file`、`e3p_logout` | E3 权杖 |
-| 课表 | `timetable_list_semesters`、`timetable_search_courses`、`timetable_lookup_courses`、`timetable_get_periods` | 不需要 |
+| E3 | `e3p_whoami`、`e3p_list_courses`、`e3p_list_assignments`、`e3p_list_due`、`e3p_list_announcements`、`e3p_get_discussion`、`e3p_list_discussions`、`e3p_list_updates`、`e3p_list_notifications`、`e3p_list_quizzes`、`e3p_get_submission`、`e3p_list_grades`、`e3p_get_content`、`e3p_download_file`、`e3p_logout` | E3 权杖 |
+| 课表 | `timetable_list_semesters`、`timetable_search_courses`、`timetable_lookup_courses`、`timetable_get_syllabus`、`timetable_get_periods` | 不需要 |
+| 注册组 | `regist_list_semesters`、`regist_list_grades`、`regist_get_certificate` | init |
+| 选课 | `cos_get_status`、`cos_list_courses`、`cos_list_wishes`、`cos_list_withdrawals` | init |
+| 请假 | `leave_list_forms` | init，加上校内网络或 VPN |
+| 电话簿 | `phonebook_search` | 不需要 |
 | 门户网站 | `nycu_setup`、`nycu_whoami`、`nycu_list_systems`、`nycu_list_events`、`nycu_logout` | init 和 Chromium |
 | 出纳 | `nycu_list_payments` | init |
 | 薪资 | `nycu_list_salary` | init 里的薪资密码 |
 | 签到 | `parttime_get_status`、`parttime_sign_in`、`parttime_sign_out` | init、macOS 和校内网络 |
 
 - **签到会写入真实纪录**：`parttime_sign_in` 和 `parttime_sign_out` 需要 `confirm=true`。先用 `dry_run` 试。
+- **签到只测到确认页**：签到签退流程测到确认页为止，没有实际送出过。
+- **在学证明是图档**：注册组免费发 JPEG。`regist_get_certificate` 照原样存，`format=pdf` 会包成 PDF。
+- **选课只读**：没有任何工具会加选、退选或停修。
 - **E3 用别的帐密**：E3 不收门户网站密码时，运行 `npx -y @zyx1121/nycu login e3`。
 
 ## 设置
@@ -123,6 +135,8 @@ Node server 启动时依平台注册工具，不会登录。每次调用都通�
 ## 限制
 
 - 签到要校内网络，所以只在 macOS 注册。
+- 请假系统只接受校内地址。在校外要先连学校 VPN。
+- 门户网站自己的活动服务有时等约 20 秒后回空白。这时 `nycu_list_events` 会回清楚的错误。
 - 出纳系统有时卡住或回 500。`nycu_list_payments` 最多试 3 次，一次调用可能要 1 分钟。
 - `nycu_list_salary` 每次调用只登录一次，被拒绝不重试。查 3 年约 45 秒。
 
