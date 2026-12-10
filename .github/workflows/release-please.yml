@@ -76,6 +76,19 @@ jobs:
             npm publish --provenance --access public
           fi
 
+      # npm takes a few minutes to show a new version, and the MCP registry
+      # rejects a server whose npm version it cannot see yet.
+      - name: Wait for the version on npm
+        env:
+          VERSION: ${{ needs.release-please.outputs.version }}
+        run: |
+          for _ in $(seq 1 40); do
+            npm view "@zyx1121/nycu@$VERSION" version >/dev/null 2>&1 && exit 0
+            sleep 15
+          done
+          echo "@zyx1121/nycu@$VERSION did not appear on npm in 10 minutes" >&2
+          exit 1
+
       - name: Publish to the MCP registry
         env:
           MCP_PUBLISHER_VERSION: v1.8.23
