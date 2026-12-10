@@ -35593,7 +35593,7 @@ var allTools = [...e3pTools, ...nycuTools, ...paymentsTools, ...salaryTools, ...
 var plugin_default = {
   $schema: "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   name: "nycu",
-  version: "0.7.1",
+  version: "0.7.2",
   description: "NYCU portal, E3 coursework, public timetable, part-time attendance, university payments and the salary system through MCP.",
   author: {
     name: "zyx1121",

@@ -70,11 +70,12 @@ SLIP_WORKERS = 8
 SLIP_TRIES = 3
 
 _ID_RE = re.compile(r"[A-Z][12]\d{8}")
-_LONG_DIGITS = re.compile(r"\d{7,}")
+# Bank accounts run 10+ digits; shorter runs are ROC dates (1150708) and budget codes, which memos need.
+_LONG_DIGITS = re.compile(r"\d{10,}")
 
 
 def mask(text: Optional[str], *secrets: str) -> Optional[str]:
-    """Scrub secrets, ID numbers and long digit runs (accounts, ids) from text bound for output."""
+    """Scrub secrets, ID numbers and runs of 10+ digits (account numbers) from text bound for output."""
     text = scrub(text, *secrets)
     if not text:
         return text
@@ -213,7 +214,7 @@ def _slip(path: Optional[str], cookie: str) -> Optional[dict]:
     if not path:
         return None
     req = Request(ORIGIN + path, headers={"Cookie": cookie, "User-Agent": "nycu-plugin/1.0", "Referer": ORIGIN + QUERY_PAGE})
-    # The server drops some requests when several arrive at once; a short pause and a retry get them.
+    # A slip request sometimes fails when several run at once (cause unknown); a short pause and a retry help.
     for attempt in range(SLIP_TRIES):
         try:
             with urlopen(req, timeout=60, context=_SSL_CTX) as res:
@@ -340,6 +341,8 @@ def list_salary(
     except PortalError as e:
         fail(e.message, why=e.why, hint=e.hint)
     totals = {k: sum(i[k] or 0 for i in items) for k in ("gross", "deductions", "net")}
+    # Items whose pay slip did not come back keep their row data but have no lines or account.
+    slips_missing = sum(1 for i in items if details and not i["lines"])
 
     def human(d: list[dict], m: dict) -> None:
         t = Table(show_header=True, header_style="bold")
@@ -350,7 +353,7 @@ def list_salary(
         console.print(t)
         console.print(f"{m['count']} items, net {m['totals']['net']:,}")
 
-    emit(items, {"from": first.isoformat(), "to": last.isoformat(), "count": len(items), "totals": totals}, human=human)
+    emit(items, {"from": first.isoformat(), "to": last.isoformat(), "count": len(items), "totals": totals, "slips_missing": slips_missing}, human=human)
 
 
 if __name__ == "__main__":
