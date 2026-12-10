@@ -35190,7 +35190,11 @@ var e3pTools = [
   scriptTool({
     name: "e3p_list_due",
     description: "Use for what is due soon; returns upcoming E3 deadlines and events, only the ones E3 itself tracks.",
-    inputSchema: { days: exports_external.number().optional().describe("Look-ahead days. Default: 14."), limit: exports_external.number().optional().describe("Maximum events. Default: 50.") },
+    inputSchema: {
+      days: exports_external.number().optional().describe("Look-ahead days. Default: 14."),
+      limit: exports_external.number().optional().describe("Maximum events. Default: 50."),
+      include_overdue: exports_external.boolean().optional().describe("Include overdue unsubmitted items from the past N days. Default: false.")
+    },
     annotations: read,
     script,
     requires,
@@ -35201,6 +35205,7 @@ var e3pTools = [
       const argv = ["due"];
       pushFlag(argv, "--days", input2.days);
       pushFlag(argv, "--limit", input2.limit);
+      pushFlag(argv, "--overdue", input2.include_overdue);
       return argv;
     }
   }),
