@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.0](https://github.com/zyx1121/nycu/compare/v0.8.0...v0.9.0) (2026-12-10)
+
+
+### Features
+
+* add registrar, course selection, leave and phone directory tools ([#14](https://github.com/zyx1121/nycu/issues/14)) ([5557e58](https://github.com/zyx1121/nycu/commit/5557e582d6ff228eead3e1a6248e287912bfab24))
+
 ## [0.8.0](https://github.com/zyx1121/nycu/compare/v0.7.2...v0.8.0) (2026-12-10)
 
 
