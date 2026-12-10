@@ -30,3 +30,16 @@ test("tool names stay unique and destructive operations retain confirmation", ()
     }
   }
 });
+test("every script a tool runs is executable, since the server spawns it directly", async () => {
+  const { readdir, readFile, stat } = await import("node:fs/promises");
+  const tools = new URL("../src/tools/", import.meta.url);
+  const scripts = new Set<string>();
+  for (const file of await readdir(tools)) {
+    for (const match of (await readFile(new URL(file, tools), "utf8")).matchAll(/const script = "([\w.-]+\.py)"/g)) scripts.add(match[1]!);
+  }
+  expect(scripts.size).toBeGreaterThan(5);
+  for (const script of scripts) {
+    const { mode } = await stat(new URL(`../scripts/${script}`, import.meta.url));
+    expect([script, (mode & 0o111) !== 0]).toEqual([script, true]);
+  }
+});
