@@ -93,14 +93,17 @@ def creds() -> tuple[str, str, str]:
     return account, password, totp_uri
 
 
-def secret(service: str) -> tuple[str, str]:
-    """Return (account, value) of one secret: Keychain on macOS, kilo secrets store elsewhere."""
+def secret(service: str, need_account: bool = True) -> tuple[str, str]:
+    """Return (account, value) of one secret: Keychain on macOS, kilo secrets store elsewhere.
+
+    With need_account=False a secret without an account gives "" as the account.
+    """
     if sys.platform == "darwin":
-        return _keychain(service)
-    return _kilo_secret(service)
+        return _keychain(service, need_account)
+    return _kilo_secret(service, need_account)
 
 
-def _kilo_secret(service: str) -> tuple[str, str]:
+def _kilo_secret(service: str, need_account: bool = True) -> tuple[str, str]:
     cli = shutil.which("kilo-secrets") or str(Path.home() / ".local/bin/kilo-secrets")
     hint = f"kilo-secrets set {service} --account <student id>   (value on stdin)"
     fields = []
@@ -109,6 +112,9 @@ def _kilo_secret(service: str) -> tuple[str, str]:
             out = subprocess.run([cli, "get", service, field], capture_output=True, text=True, timeout=30)
         except (OSError, subprocess.TimeoutExpired) as e:
             raise PortalError("nycu credentials missing", why=f"kilo-secrets could not run: {e}", hint=hint) from e
+        if field == "account" and not need_account and (out.returncode != 0 or not out.stdout.strip()):
+            fields.append("")
+            continue
         if out.returncode != 0 or not out.stdout.strip():
             # stderr names the secret and field only; it never carries a value.
             raise PortalError("nycu credentials missing", why=f"kilo secret '{service}' has no {field}: {out.stderr.strip()[:200]}", hint=hint)
@@ -116,7 +122,7 @@ def _kilo_secret(service: str) -> tuple[str, str]:
     return fields[0], fields[1]
 
 
-def _keychain(service: str) -> tuple[str, str]:
+def _keychain(service: str, need_account: bool = True) -> tuple[str, str]:
     out = subprocess.run(
         ["security", "find-generic-password", "-s", service, "-g"],
         capture_output=True,
@@ -137,13 +143,13 @@ def _keychain(service: str) -> tuple[str, str]:
         capture_output=True,
         text=True,
     )
-    if pw_out.returncode != 0 or acct is None:
+    if pw_out.returncode != 0 or (acct is None and need_account):
         raise PortalError(
             "nycu credentials missing",
             why=f"keychain item '{service}' has no account or password",
             hint=f"security add-generic-password -s {service} -a <student id> -w   (run in Terminal.app, not from Claude's `!` shell, which stores an empty value)",
         )
-    return acct, pw_out.stdout.strip()
+    return acct or "", pw_out.stdout.strip()
 
 
 def totp(uri: str) -> str:
