@@ -35125,12 +35125,91 @@ function pushFlag(argv, flag, value) {
   }
   argv.push(flag, String(value));
 }
+function pushBoolFlag(argv, flag, value, falseFlag) {
+  if (value === true) {
+    argv.push(flag);
+  } else if (value === false && falseFlag) {
+    argv.push(falseFlag);
+  }
+}
 
-// src/tools/e3p.ts
-var script = "e3p.py";
+// src/tools/cos.ts
+var script = "cos.py";
 var requires = [];
 var envelope = true;
-var timeoutMs = 60000;
+var timeoutMs = 120000;
+var semester = exports_external.string().regex(/^\d{3}[12X]$/);
+var readOnly = { readOnlyHint: true, openWorldHint: true };
+var cosTools = [
+  scriptTool({
+    name: "cos_get_status",
+    description: "Use to check course selection (選課) timing; returns whether selection is open, the withdrawal window and limit, and the semester codes the student can view.",
+    inputSchema: {},
+    annotations: readOnly,
+    script,
+    requires,
+    envelope,
+    timeoutMs,
+    buildArgs: () => ["status"]
+  }),
+  scriptTool({
+    name: "cos_list_courses",
+    description: "Use to see which courses the student is enrolled in for a semester; returns course id, names, credits, teachers, time code, seat limit and registered count.",
+    inputSchema: {
+      semester: semester.optional().describe("Semester code like 1151. Default: the latest the site offers.")
+    },
+    annotations: readOnly,
+    script,
+    requires,
+    envelope,
+    timeoutMs,
+    buildArgs: (input2) => {
+      const argv = ["courses"];
+      pushFlag(argv, "--semester", input2.semester);
+      return argv;
+    }
+  }),
+  scriptTool({
+    name: "cos_list_wishes",
+    description: "Use to see the student's wish lists for lottery categories (PE, college common courses); returns each category with its filled wish slots and limits.",
+    inputSchema: {
+      all: exports_external.boolean().optional().describe("Include categories with no wishes. Default: false.")
+    },
+    annotations: readOnly,
+    script,
+    requires,
+    envelope,
+    timeoutMs,
+    buildArgs: (input2) => {
+      const argv = ["wishes"];
+      pushBoolFlag(argv, "--all", input2.all);
+      return argv;
+    }
+  }),
+  scriptTool({
+    name: "cos_list_withdrawals",
+    description: "Use to check course withdrawal (停修) applications; returns each course withdrawn or pending, its sign-off state and the application time.",
+    inputSchema: {
+      semester: semester.optional().describe("Semester code like 1151. Default: the latest the site offers.")
+    },
+    annotations: readOnly,
+    script,
+    requires,
+    envelope,
+    timeoutMs,
+    buildArgs: (input2) => {
+      const argv = ["withdrawals"];
+      pushFlag(argv, "--semester", input2.semester);
+      return argv;
+    }
+  })
+];
+
+// src/tools/e3p.ts
+var script2 = "e3p.py";
+var requires2 = [];
+var envelope2 = true;
+var timeoutMs2 = 60000;
 var read = { readOnlyHint: true, openWorldHint: true };
 var e3pTools = [
   scriptTool({
@@ -35138,10 +35217,10 @@ var e3pTools = [
     description: "Use only when the user asks to sign out of E3; deletes the stored E3 token so every e3p tool fails until `npx -y @zyx1121/nycu login e3`, and needs confirm=true.",
     inputSchema: { confirm: exports_external.literal(true).describe("Required explicit confirmation.") },
     annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
-    script,
-    requires,
-    envelope,
-    timeoutMs,
+    script: script2,
+    requires: requires2,
+    envelope: envelope2,
+    timeoutMs: timeoutMs2,
     buildArgs: () => ["logout"]
   }),
   scriptTool({
@@ -35149,10 +35228,10 @@ var e3pTools = [
     description: "Use to check that E3 is logged in and the token still works; returns the E3 user and site info.",
     inputSchema: {},
     annotations: read,
-    script,
-    requires,
-    envelope,
-    timeoutMs,
+    script: script2,
+    requires: requires2,
+    envelope: envelope2,
+    timeoutMs: timeoutMs2,
     buildArgs: () => ["whoami"]
   }),
   scriptTool({
@@ -35160,10 +35239,10 @@ var e3pTools = [
     description: "Use to find a course and its courseid; returns the enrolled E3 courses newest first with enrolment counts, and show_hidden=true adds past courses E3 hides.",
     inputSchema: { show_hidden: exports_external.boolean().optional().describe("Include hidden/archived courses.") },
     annotations: read,
-    script,
-    requires,
-    envelope,
-    timeoutMs,
+    script: script2,
+    requires: requires2,
+    envelope: envelope2,
+    timeoutMs: timeoutMs2,
     buildArgs: (input2) => {
       const argv = ["courses"];
       pushFlag(argv, "--hidden", input2.show_hidden);
@@ -35175,10 +35254,10 @@ var e3pTools = [
     description: "Use to see what assignments a course has; returns the assignments of one course or all courses, and status=true adds your submission status at one extra API call each, so scope it with courseid.",
     inputSchema: { courseid: exports_external.number().optional().describe("Course ID. Omit for all courses."), status: exports_external.boolean().optional().describe("Also fetch submission status per assignment.") },
     annotations: read,
-    script,
-    requires,
-    envelope,
-    timeoutMs,
+    script: script2,
+    requires: requires2,
+    envelope: envelope2,
+    timeoutMs: timeoutMs2,
     truncationHint: "pass courseid to scope to one course, or drop status",
     buildArgs: (input2) => {
       const argv = ["assignments"];
@@ -35196,10 +35275,10 @@ var e3pTools = [
       include_overdue: exports_external.boolean().optional().describe("Include overdue unsubmitted items from the past N days. Default: false.")
     },
     annotations: read,
-    script,
-    requires,
-    envelope,
-    timeoutMs,
+    script: script2,
+    requires: requires2,
+    envelope: envelope2,
+    timeoutMs: timeoutMs2,
     truncationHint: "lower days or limit",
     buildArgs: (input2) => {
       const argv = ["due"];
@@ -35218,10 +35297,10 @@ var e3pTools = [
       limit: exports_external.number().optional().describe("Maximum posts per course. Default: 20.")
     },
     annotations: read,
-    script,
-    requires,
-    envelope,
-    timeoutMs,
+    script: script2,
+    requires: requires2,
+    envelope: envelope2,
+    timeoutMs: timeoutMs2,
     truncationHint: "pass courseid to scope to one course, or lower days",
     buildArgs: (input2) => {
       const argv = ["announcements"];
@@ -35233,14 +35312,34 @@ var e3pTools = [
   }),
   scriptTool({
     name: "e3p_get_discussion",
-    description: "Use to read a whole forum thread after e3p_list_announcements; returns every post oldest first with parentid, full text and attachment URLs.",
+    description: "Use to read a whole forum thread after e3p_list_announcements or e3p_list_discussions; returns every post oldest first with parentid, full text and attachment URLs.",
     inputSchema: { discussionid: exports_external.number().describe("Discussion ID.") },
     annotations: read,
-    script,
-    requires,
-    envelope,
-    timeoutMs,
+    script: script2,
+    requires: requires2,
+    envelope: envelope2,
+    timeoutMs: timeoutMs2,
     buildArgs: (input2) => ["discussion", String(input2.discussionid)]
+  }),
+  scriptTool({
+    name: "e3p_list_discussions",
+    description: "Use to find threads in a course's forums (Q&A and general forums, not only announcements); returns each discussion id for e3p_get_discussion with forum, subject, replies, unread count and last post time.",
+    inputSchema: {
+      courseid: exports_external.number().optional().describe("Course ID. Omit for all visible courses."),
+      limit: exports_external.number().optional().describe("Maximum discussions per forum. Default: 20.")
+    },
+    annotations: read,
+    script: script2,
+    requires: requires2,
+    envelope: envelope2,
+    timeoutMs: timeoutMs2,
+    buildArgs: (input2) => {
+      const argv = ["discussions"];
+      if (input2.courseid !== undefined)
+        argv.push(String(input2.courseid));
+      pushFlag(argv, "--limit", input2.limit);
+      return argv;
+    }
   }),
   scriptTool({
     name: "e3p_list_updates",
@@ -35250,10 +35349,10 @@ var e3pTools = [
       days: exports_external.number().optional().describe("Look-back days. Default: 7.")
     },
     annotations: read,
-    script,
-    requires,
-    envelope,
-    timeoutMs,
+    script: script2,
+    requires: requires2,
+    envelope: envelope2,
+    timeoutMs: timeoutMs2,
     truncationHint: "pass courseid to scope to one course, or lower days",
     buildArgs: (input2) => {
       const argv = ["updates"];
@@ -35270,10 +35369,10 @@ var e3pTools = [
       unread: exports_external.boolean().optional().describe("Only unread notifications.")
     },
     annotations: read,
-    script,
-    requires,
-    envelope,
-    timeoutMs,
+    script: script2,
+    requires: requires2,
+    envelope: envelope2,
+    timeoutMs: timeoutMs2,
     truncationHint: "lower limit or pass unread",
     buildArgs: (input2) => {
       const argv = ["notifications"];
@@ -35290,10 +35389,10 @@ var e3pTools = [
       status: exports_external.boolean().optional().describe("Also fetch your attempts per quiz.")
     },
     annotations: read,
-    script,
-    requires,
-    envelope,
-    timeoutMs,
+    script: script2,
+    requires: requires2,
+    envelope: envelope2,
+    timeoutMs: timeoutMs2,
     truncationHint: "pass courseid to scope to one course, or drop status",
     buildArgs: (input2) => {
       const argv = ["quizzes"];
@@ -35304,24 +35403,24 @@ var e3pTools = [
   }),
   scriptTool({
     name: "e3p_get_submission",
-    description: "Use to check one assignment's submission; returns its detailed submission and grading status.",
+    description: "Use to check one assignment's submission and the teacher's feedback; returns submission status, grading status, submitted files, grade, and feedback comments and files.",
     inputSchema: { assignid: exports_external.number().describe("Assignment ID.") },
     annotations: read,
-    script,
-    requires,
-    envelope,
-    timeoutMs,
+    script: script2,
+    requires: requires2,
+    envelope: envelope2,
+    timeoutMs: timeoutMs2,
     buildArgs: (input2) => ["submission", String(input2.assignid)]
   }),
   scriptTool({
     name: "e3p_list_grades",
-    description: "Use to check grades; returns the gradebook items of one course or all courses, where grades not yet released read as empty.",
+    description: "Use to check grades; returns the gradebook items of one course or all courses, where grades not yet released read as empty and courses that refuse grade access are listed in metadata.skipped.",
     inputSchema: { courseid: exports_external.number().optional().describe("Course ID. Omit for all courses.") },
     annotations: read,
-    script,
-    requires,
-    envelope,
-    timeoutMs,
+    script: script2,
+    requires: requires2,
+    envelope: envelope2,
+    timeoutMs: timeoutMs2,
     truncationHint: "pass courseid to scope to one course",
     buildArgs: (input2) => {
       const argv = ["grades"];
@@ -35331,25 +35430,25 @@ var e3pTools = [
   }),
   scriptTool({
     name: "e3p_get_content",
-    description: "Use to browse a course's materials; returns the course outline with sections, activities and file URLs for e3p_download_file, truncated for long semesters.",
+    description: "Use to browse a course's materials; returns each section's activities with their files (name, size, type, URL for e3p_download_file) and open and due dates, truncated for long semesters.",
     inputSchema: { courseid: exports_external.number().describe("Course ID.") },
     annotations: read,
-    script,
-    requires,
-    envelope,
-    timeoutMs,
+    script: script2,
+    requires: requires2,
+    envelope: envelope2,
+    timeoutMs: timeoutMs2,
     truncationHint: "read the outline section by section",
     buildArgs: (input2) => ["content", String(input2.courseid)]
   }),
   scriptTool({
     name: "e3p_download_file",
-    description: "Use to save an E3 file whose pluginfile.php URL came from another e3p tool; returns the saved file, since a plain fetch of that URL only gets a login page.",
-    inputSchema: { url: exports_external.string().describe("pluginfile.php URL."), out: exports_external.string().optional().describe("Output path. Default: URL basename.") },
+    description: "Use to save an E3 file whose pluginfile.php URL came from another e3p tool; returns the absolute path of the saved file (never overwriting), since a plain fetch of that URL only gets a login page.",
+    inputSchema: { url: exports_external.string().describe("pluginfile.php URL."), out: exports_external.string().optional().describe("File or directory. Default: ~/Downloads, else the server's working directory.") },
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
-    script,
-    requires,
-    envelope,
-    timeoutMs,
+    script: script2,
+    requires: requires2,
+    envelope: envelope2,
+    timeoutMs: timeoutMs2,
     buildArgs: (input2) => {
       const argv = ["download", input2.url];
       pushFlag(argv, "--out", input2.out);
@@ -35358,11 +35457,36 @@ var e3pTools = [
   })
 ];
 
+// src/tools/leave.ts
+var script3 = "leave.py";
+var requires3 = [];
+var envelope3 = true;
+var timeoutMs3 = 120000;
+var leaveTools = [
+  scriptTool({
+    name: "leave_list_forms",
+    description: "Use to check the student's class leave forms (請假); returns each form's id, leave type, reason, dates, status (pending, approved, rejected) and link. Needs campus network or VPN.",
+    inputSchema: {
+      status: exports_external.enum(["pending", "approved", "rejected", "all"]).optional().describe("Only this status. Default: all.")
+    },
+    annotations: { readOnlyHint: true, openWorldHint: true },
+    script: script3,
+    requires: requires3,
+    envelope: envelope3,
+    timeoutMs: timeoutMs3,
+    buildArgs: (input2) => {
+      const argv = ["list"];
+      pushFlag(argv, "--status", input2.status);
+      return argv;
+    }
+  })
+];
+
 // src/tools/nycu.ts
-var script2 = "nycu.py";
-var requires2 = [];
-var envelope2 = true;
-var timeoutMs2 = 60000;
+var script4 = "nycu.py";
+var requires4 = [];
+var envelope4 = true;
+var timeoutMs4 = 60000;
 var read2 = { readOnlyHint: true, openWorldHint: true };
 var nycuTools = [
   scriptTool({
@@ -35370,9 +35494,9 @@ var nycuTools = [
     description: "Use once on a new machine before the first portal tool; installs the headless Chromium the portal login needs and returns where it went.",
     inputSchema: {},
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
-    script: script2,
-    requires: requires2,
-    envelope: envelope2,
+    script: script4,
+    requires: requires4,
+    envelope: envelope4,
     timeoutMs: 120000,
     buildArgs: () => ["setup"]
   }),
@@ -35381,10 +35505,10 @@ var nycuTools = [
     description: "Use to check the NYCU portal login; returns the signed-in portal user, logging in with headless Chromium on the first call (about 20 seconds).",
     inputSchema: {},
     annotations: read2,
-    script: script2,
-    requires: requires2,
-    envelope: envelope2,
-    timeoutMs: timeoutMs2,
+    script: script4,
+    requires: requires4,
+    envelope: envelope4,
+    timeoutMs: timeoutMs4,
     buildArgs: () => ["whoami"]
   }),
   scriptTool({
@@ -35392,10 +35516,10 @@ var nycuTools = [
     description: "Use to find a portal sub-system or its sysDirect value; returns the systems reachable through portal sign-on, filtered by query.",
     inputSchema: { query: exports_external.string().optional().describe("Case-insensitive substring match on name/name_en/direct.") },
     annotations: read2,
-    script: script2,
-    requires: requires2,
-    envelope: envelope2,
-    timeoutMs: timeoutMs2,
+    script: script4,
+    requires: requires4,
+    envelope: envelope4,
+    timeoutMs: timeoutMs4,
     buildArgs: (input2) => {
       const argv = ["systems"];
       pushFlag(argv, "--query", input2.query);
@@ -35407,10 +35531,10 @@ var nycuTools = [
     description: "Use to see the user's upcoming NYCU portal events; returns the portal event list.",
     inputSchema: {},
     annotations: read2,
-    script: script2,
-    requires: requires2,
-    envelope: envelope2,
-    timeoutMs: timeoutMs2,
+    script: script4,
+    requires: requires4,
+    envelope: envelope4,
+    timeoutMs: timeoutMs4,
     buildArgs: () => ["events"]
   }),
   scriptTool({
@@ -35418,19 +35542,19 @@ var nycuTools = [
     description: "Use only to clear the cached portal session; deletes the cached portal token while the stored credentials stay, so the next call logs in again, and needs confirm=true.",
     inputSchema: { confirm: exports_external.literal(true).describe("Required explicit confirmation.") },
     annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
-    script: script2,
-    requires: requires2,
-    envelope: envelope2,
-    timeoutMs: timeoutMs2,
+    script: script4,
+    requires: requires4,
+    envelope: envelope4,
+    timeoutMs: timeoutMs4,
     buildArgs: () => ["logout", "--yes"]
   })
 ];
 
 // src/tools/parttime.ts
-var script3 = "parttime.py";
-var requires3 = ["platform:darwin"];
-var envelope3 = true;
-var timeoutMs3 = 180000;
+var script5 = "parttime.py";
+var requires5 = ["platform:darwin"];
+var envelope5 = true;
+var timeoutMs5 = 180000;
 var read3 = { readOnlyHint: true, openWorldHint: true };
 var parttimeTools = [
   scriptTool({
@@ -35438,10 +35562,10 @@ var parttimeTools = [
     description: "Use before signing part-time attendance; returns today's attendance grid with one row per project period, sign-in and sign-out availability and hours, and works only from the campus network (140.113.x).",
     inputSchema: {},
     annotations: read3,
-    script: script3,
-    requires: requires3,
-    envelope: envelope3,
-    timeoutMs: timeoutMs3,
+    script: script5,
+    requires: requires5,
+    envelope: envelope5,
+    timeoutMs: timeoutMs5,
     buildArgs: () => ["status"]
   }),
   scriptTool({
@@ -35453,10 +35577,10 @@ var parttimeTools = [
       confirm: exports_external.literal(true).describe("Required explicit confirmation.")
     },
     annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
-    script: script3,
-    requires: requires3,
-    envelope: envelope3,
-    timeoutMs: timeoutMs3,
+    script: script5,
+    requires: requires5,
+    envelope: envelope5,
+    timeoutMs: timeoutMs5,
     buildArgs: (input2) => {
       const argv = ["sign-in"];
       pushFlag(argv, "--row", input2.row);
@@ -35474,10 +35598,10 @@ var parttimeTools = [
       confirm: exports_external.literal(true).describe("Required explicit confirmation.")
     },
     annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
-    script: script3,
-    requires: requires3,
-    envelope: envelope3,
-    timeoutMs: timeoutMs3,
+    script: script5,
+    requires: requires5,
+    envelope: envelope5,
+    timeoutMs: timeoutMs5,
     buildArgs: (input2) => {
       const argv = ["sign-out"];
       pushFlag(argv, "--row", input2.row);
@@ -35489,10 +35613,10 @@ var parttimeTools = [
 ];
 
 // src/tools/payments.ts
-var script4 = "payments.py";
-var requires4 = [];
-var envelope4 = true;
-var timeoutMs4 = 180000;
+var script6 = "payments.py";
+var requires6 = [];
+var envelope6 = true;
+var timeoutMs6 = 180000;
 var day = exports_external.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 var paymentsTools = [
   scriptTool({
@@ -35504,10 +35628,10 @@ var paymentsTools = [
       kind: exports_external.enum(["cashier", "salary"]).optional().describe("Only this kind. Default: both.")
     },
     annotations: { readOnlyHint: true, openWorldHint: true },
-    script: script4,
-    requires: requires4,
-    envelope: envelope4,
-    timeoutMs: timeoutMs4,
+    script: script6,
+    requires: requires6,
+    envelope: envelope6,
+    timeoutMs: timeoutMs6,
     buildArgs: (input2) => {
       const argv = ["list"];
       pushFlag(argv, "--from", input2.from);
@@ -35518,11 +35642,98 @@ var paymentsTools = [
   })
 ];
 
+// src/tools/phonebook.ts
+var script7 = "phonebook.py";
+var requires7 = [];
+var envelope7 = true;
+var timeoutMs7 = 60000;
+var phonebookTools = [
+  scriptTool({
+    name: "phonebook_search",
+    description: "Use to find an NYCU office or staff phone number; returns matching units with campus, extension, direct line, fax and website, and their listed staff with title and extension.",
+    inputSchema: {
+      query: exports_external.string().min(1).describe("Unit, person or keyword, e.g. 教務處, 註冊 or a staff name. Matches the directory's own unit names, such as 註冊一組."),
+      by: exports_external.enum(["unit", "person", "keyword"]).optional().describe("What the query names. Default: keyword."),
+      limit: exports_external.number().int().positive().optional().describe("Maximum units. Default: 20.")
+    },
+    annotations: { readOnlyHint: true, openWorldHint: true },
+    script: script7,
+    requires: requires7,
+    envelope: envelope7,
+    timeoutMs: timeoutMs7,
+    buildArgs: (input2) => {
+      const argv = ["search"];
+      pushFlag(argv, "--by", input2.by);
+      pushFlag(argv, "--limit", input2.limit);
+      argv.push("--");
+      pushPos(argv, input2.query);
+      return argv;
+    }
+  })
+];
+
+// src/tools/regist.ts
+var script8 = "regist.py";
+var requires8 = [];
+var envelope8 = true;
+var timeoutMs8 = 120000;
+var semester2 = exports_external.string().regex(/^\d{3}[12X]$/);
+var readOnly2 = { readOnlyHint: true, openWorldHint: true };
+var registTools = [
+  scriptTool({
+    name: "regist_list_semesters",
+    description: "Use to see a student's academic record per semester; returns each semester's code (e.g. 1142), status, credits taken and earned, GPA and class rank from the registrar.",
+    inputSchema: {},
+    annotations: readOnly2,
+    script: script8,
+    requires: requires8,
+    envelope: envelope8,
+    timeoutMs: timeoutMs8,
+    buildArgs: () => ["semesters"]
+  }),
+  scriptTool({
+    name: "regist_list_grades",
+    description: "Use to read official course grades; returns each course's id, name, required or elective, credits, letter grade, grade status and teachers, plus the semester totals when one semester is asked.",
+    inputSchema: {
+      semester: semester2.optional().describe("Semester code like 1142 (from regist_list_semesters). Omit for every semester.")
+    },
+    annotations: readOnly2,
+    script: script8,
+    requires: requires8,
+    envelope: envelope8,
+    timeoutMs: timeoutMs8,
+    buildArgs: (input2) => {
+      const argv = ["grades"];
+      pushFlag(argv, "--semester", input2.semester);
+      return argv;
+    }
+  }),
+  scriptTool({
+    name: "regist_get_certificate",
+    description: "Use when the student needs an enrollment certificate (在學證明); saves the registrar's free certificate as a JPEG (as issued) or a PDF wrap, and returns the absolute path and format.",
+    inputSchema: {
+      out: exports_external.string().optional().describe("File or directory to save to. Default: ~/Downloads, else the server's working directory."),
+      format: exports_external.enum(["jpg", "pdf"]).optional().describe("jpg is the file the registrar issues; pdf wraps the same image. Default: jpg.")
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+    script: script8,
+    requires: requires8,
+    envelope: envelope8,
+    timeoutMs: timeoutMs8,
+    buildArgs: (input2) => {
+      const argv = ["certificate"];
+      pushFlag(argv, "--out", input2.out);
+      pushFlag(argv, "--format", input2.format);
+      return argv;
+    }
+  })
+];
+
 // src/tools/salary.ts
-var script5 = "salary.py";
-var requires5 = [];
-var envelope5 = true;
-var timeoutMs5 = 180000;
+var script9 = "salary.py";
+var requires9 = [];
+var envelope9 = true;
+var timeoutMs9 = 180000;
 var day2 = exports_external.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 var salaryTools = [
   scriptTool({
@@ -35534,10 +35745,10 @@ var salaryTools = [
       details: exports_external.boolean().optional().describe("Read each pay slip for its lines and account. Default: true; false is faster.")
     },
     annotations: { readOnlyHint: true, openWorldHint: true },
-    script: script5,
-    requires: requires5,
-    envelope: envelope5,
-    timeoutMs: timeoutMs5,
+    script: script9,
+    requires: requires9,
+    envelope: envelope9,
+    timeoutMs: timeoutMs9,
     buildArgs: (input2) => {
       const argv = ["list"];
       pushFlag(argv, "--from", input2.from);
@@ -35550,10 +35761,10 @@ var salaryTools = [
 ];
 
 // src/tools/timetable.ts
-var script6 = "timetable.py";
-var requires6 = [];
-var envelope6 = true;
-var timeoutMs6 = 60000;
+var script10 = "timetable.py";
+var requires10 = [];
+var envelope10 = true;
+var timeoutMs10 = 60000;
 var read4 = { readOnlyHint: true, openWorldHint: true };
 var timetableTools = [
   scriptTool({
@@ -35561,25 +35772,25 @@ var timetableTools = [
     description: "Use to get a semester code such as 1151 for the other timetable tools; returns every semester code newest first, with no login.",
     inputSchema: {},
     annotations: read4,
-    script: script6,
-    requires: requires6,
-    envelope: envelope6,
-    timeoutMs: timeoutMs6,
+    script: script10,
+    requires: requires10,
+    envelope: envelope10,
+    timeoutMs: timeoutMs10,
     buildArgs: () => ["semesters"]
   }),
   scriptTool({
     name: "timetable_search_courses",
-    description: "Use to find when and where a course meets by name, teacher or course code; returns day, period and room per course, and broad Chinese names return many duplicates, so narrow with by=code or acysem.",
+    description: "Use to find when and where a course meets by name, teacher or course code; returns day, period, room, seat limit, registered count and seats left per course; broad Chinese names return many duplicates, so narrow with by=code or acysem.",
     inputSchema: {
       query: exports_external.string().describe("Search text: course name, teacher name, or course code, depending on `by`."),
       by: exports_external.enum(["name", "teacher", "code"]).optional().describe("Field to search. Default: name."),
-      acysem: exports_external.string().optional().describe("Semester code like 1151. Default: latest semester.")
+      acysem: exports_external.string().optional().describe("Semester code like 1151. Default: the semester in session today.")
     },
     annotations: read4,
-    script: script6,
-    requires: requires6,
-    envelope: envelope6,
-    timeoutMs: timeoutMs6,
+    script: script10,
+    requires: requires10,
+    envelope: envelope10,
+    timeoutMs: timeoutMs10,
     truncationHint: "narrow with by=code, or add acysem to scope one semester",
     buildArgs: (input2) => {
       const argv = ["search", input2.query];
@@ -35590,19 +35801,38 @@ var timetableTools = [
   }),
   scriptTool({
     name: "timetable_lookup_courses",
-    description: "Use to get meeting times for known course IDs (the part after the dot in an E3 shortname like 1151.535702, up to 20); returns day, period and room per course and lists the IDs that did not match.",
+    description: "Use to get meeting times and seats for known courses, by cos_id or by E3 shortname like 1151.535702 (up to 20); returns day, period, room, seats left per course and lists the IDs that did not match.",
     inputSchema: {
-      cos_ids: exports_external.array(exports_external.union([exports_external.string(), exports_external.number()])).max(20).describe("One or more course IDs (cos_id), e.g. 535702. Max 20 per call."),
-      acysem: exports_external.string().optional().describe("Semester code like 1151. Default: latest semester.")
+      cos_ids: exports_external.array(exports_external.union([exports_external.string(), exports_external.number()])).max(20).describe("Course IDs like 535702, or E3 shortnames like 1151.535702 that carry their own semester. Max 20 per call."),
+      acysem: exports_external.string().optional().describe("Semester code like 1151. Default: the semester in session today.")
     },
     annotations: read4,
-    script: script6,
-    requires: requires6,
-    envelope: envelope6,
-    timeoutMs: timeoutMs6,
+    script: script10,
+    requires: requires10,
+    envelope: envelope10,
+    timeoutMs: timeoutMs10,
     buildArgs: (input2) => {
       const argv = ["lookup", ...input2.cos_ids.map(String)];
       pushFlag(argv, "--acysem", input2.acysem);
+      return argv;
+    }
+  }),
+  scriptTool({
+    name: "timetable_get_syllabus",
+    description: "Use to read a course syllabus before choosing or studying for it; returns outline, prerequisites, textbook, grading, teaching method, office hours and contact, with no login.",
+    inputSchema: {
+      cos_id: exports_external.union([exports_external.string(), exports_external.number()]).describe("Course ID like 535702, or an E3 shortname like 1151.535702."),
+      acysem: exports_external.string().optional().describe("Semester code like 1151, for a bare cos_id. Default: the semester in session today.")
+    },
+    annotations: read4,
+    script: script10,
+    requires: requires10,
+    envelope: envelope10,
+    timeoutMs: timeoutMs10,
+    buildArgs: (input2) => {
+      const argv = ["syllabus"];
+      pushFlag(argv, "--acysem", input2.acysem);
+      argv.push(String(input2.cos_id));
       return argv;
     }
   }),
@@ -35611,16 +35841,16 @@ var timetableTools = [
     description: "Use to turn period codes (1-9, y, z, n, a-d) and day letters into clock times and weekdays; returns a static table with no network call.",
     inputSchema: {},
     annotations: read4,
-    script: script6,
-    requires: requires6,
-    envelope: envelope6,
-    timeoutMs: timeoutMs6,
+    script: script10,
+    requires: requires10,
+    envelope: envelope10,
+    timeoutMs: timeoutMs10,
     buildArgs: () => ["periods"]
   })
 ];
 
 // src/tools/index.ts
-var allTools = [...e3pTools, ...nycuTools, ...paymentsTools, ...salaryTools, ...parttimeTools, ...timetableTools];
+var allTools = [...e3pTools, ...nycuTools, ...paymentsTools, ...salaryTools, ...parttimeTools, ...timetableTools, ...registTools, ...cosTools, ...leaveTools, ...phonebookTools];
 
 // src/server.ts
 var INSTRUCTIONS = [
@@ -35636,6 +35866,8 @@ var HELP = `Usage: npx -y @zyx1121/nycu [command]
   init           store your NYCU secrets, test a login, print the client config
   login e3       get an E3 token with other E3 credentials
   reset          remove the stored secrets and login tokens
+  parttime ...   part-time attendance: status, sign-in --yes, sign-out --yes
+                 (add --dry-run to stop before submitting; see docs/parttime-schedule.md)
   --version      print the version
 `;
 var version2 = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
@@ -35645,8 +35877,8 @@ if (command === "--version" || command === "-v") {
   console.log(version2);
 } else if (command === "--help" || command === "-h" || command === "help") {
   console.log(HELP);
-} else if (command === "init" || command === "login" || command === "reset") {
-  const [bin, ...args] = scriptArgv("init.py", process.argv.slice(2));
+} else if (command === "init" || command === "login" || command === "reset" || command === "parttime") {
+  const [bin, ...args] = command === "parttime" ? scriptArgv("parttime.py", process.argv.slice(3)) : scriptArgv("init.py", process.argv.slice(2));
   const result = spawnSync(bin, args, { stdio: "inherit", env: augmentedEnv() });
   if (result.error) {
     console.error("nycu needs uv to run its Python scripts. Install it: https://docs.astral.sh/uv/getting-started/installation/");

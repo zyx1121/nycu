@@ -25,6 +25,7 @@ _LIB = str(_Path(__file__).resolve().parent.parent / "lib")
 if _LIB not in _sys.path:
     _sys.path.insert(0, _LIB)
 
+import datetime as dt
 import html
 import json
 import re
@@ -158,11 +159,27 @@ def _semesters() -> list[str]:
     return [e["T"] for e in entries]
 
 
+def current_acysem(today: Optional[dt.date] = None) -> str:
+    """The semester in session on a date: August to January is 1, February to July is 2."""
+    today = today or dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).date()
+    if today.month >= 8:
+        return f"{today.year - 1911}1"
+    return f"{today.year - 1912}{1 if today.month == 1 else 2}"
+
+
 def _default_acysem() -> str:
+    """The semester in session today. The newest listed semester is often next term's, still in preparation."""
     sems = _semesters()
     if not sems:
         raise TimetableError("no semesters available", why="get_acysem returned an empty list", hint="pass --acysem explicitly")
-    return sems[0]
+    now = current_acysem()
+    return now if now in sems else sems[0]
+
+
+def split_e3_id(value: str) -> tuple[Optional[str], str]:
+    """'1151.535702' (an E3 shortname) -> ('1151', '535702'); a bare cos_id keeps no semester."""
+    m = re.fullmatch(r"(\d{2,3}[12X])\.(\w+)", value.strip())
+    return (m.group(1), m.group(2)) if m else (None, value.strip())
 
 
 def _split_acysem(acysem: str) -> tuple[str, str]:
@@ -276,6 +293,8 @@ def _parse_courses(raw: Any) -> list[dict]:
                 if cos_key not in courses:
                     limit_raw = course.get("num_limit")
                     limit = int(limit_raw) if isinstance(limit_raw, str) and limit_raw.isdigit() else None
+                    reg_raw = course.get("reg_num")
+                    registered = int(reg_raw) if isinstance(reg_raw, str) and reg_raw.isdigit() else None
                     cos_time = course.get("cos_time") or ""
                     courses[cos_key] = {
                         "acysem": f"{course.get('acy', '')}{course.get('sem', '')}",
@@ -287,10 +306,15 @@ def _parse_courses(raw: Any) -> list[dict]:
                         "credit": _to_float(course.get("cos_credit")),
                         "hours": _to_float(course.get("cos_hours")),
                         "type": course.get("cos_type") or None,
+                        "type_en": course.get("cos_type_e") or None,
                         "time": cos_time,
                         "slots": _parse_cos_time(cos_time),
                         "departments": [],
                         "limit": limit,
+                        "registered": registered,
+                        "seats_left": max(limit - registered, 0) if limit is not None and registered is not None else None,
+                        "teacher_url": course.get("TURL") or None,
+                        "has_syllabus": bool(course.get("crsoutline_type")),
                         "memo": _strip_html(course.get("memo") or ""),
                     }
                 entry_dep = dep_cname or course.get("dep_cname")
@@ -327,7 +351,7 @@ def semesters() -> None:
 def search(
     query: str = typer.Argument(..., help="Search text (Chinese course name, teacher name, or course code)."),
     by: SearchBy = typer.Option(SearchBy.name, "--by", help="Field to search: name, teacher, or code."),
-    acysem: Optional[str] = typer.Option(None, "--acysem", help="Semester code like 1151. Default: latest semester."),
+    acysem: Optional[str] = typer.Option(None, "--acysem", help="Semester code like 1151. Default: the semester in session."),
 ) -> None:
     try:
         sem = acysem or _default_acysem()
@@ -344,8 +368,8 @@ MAX_LOOKUP_IDS = 20
 
 @app.command(help="Look up specific courses by cos_id (max 20 per call). IDs not found this semester are reported in metadata, not treated as an error.")
 def lookup(
-    cos_ids: list[str] = typer.Argument(..., help="One or more course IDs (cos_id), e.g. 535702. Max 20 per call."),
-    acysem: Optional[str] = typer.Option(None, "--acysem", help="Semester code like 1151. Default: latest semester."),
+    cos_ids: list[str] = typer.Argument(..., help="Course IDs (cos_id) like 535702, or E3 shortnames like 1151.535702 that carry their semester. Max 20 per call."),
+    acysem: Optional[str] = typer.Option(None, "--acysem", help="Semester code like 1151, for bare ids. Default: the semester in session."),
 ) -> None:
     if len(cos_ids) > MAX_LOOKUP_IDS:
         fail(
@@ -363,8 +387,9 @@ def lookup(
         # Runs on a worker thread: never call fail() here (sys.exit only
         # kills this thread, so N failing ids would print N envelopes).
         # Errors are carried back to the main thread and raised once there.
+        own_sem, bare = split_e3_id(cid)
         try:
-            raw = _query(sem, "cos_id", cid)
+            raw = _query(own_sem or sem, "cos_id", bare)
         except TimetableError as e:
             return cid, None, e
         except ValueError as e:
@@ -387,9 +412,65 @@ def lookup(
             missing.append(cid)
             continue
         for c in courses:
-            found[c["cos_id"]] = c
+            found[f"{c['acysem']}.{c['cos_id']}"] = c
     rows = list(found.values())
     emit(rows, {"count": len(rows), "acysem": sem, "missing": missing}, human=_human_courses)
+
+
+SYLLABUS_FIELDS = {
+    "prerequisite": "crs_prerequisite",
+    "outline": "crs_outline",
+    "textbook": "crs_textbook",
+    "grading": "crs_exam_score",
+    "teaching_method": "crs_teach_method",
+    "office_hours": "crs_meeting_time",
+    "office_place": "crs_meeting_place",
+    "contact": "crs_contact",
+    "ai_policy": "crs_ai_guidelines_text",
+}
+
+
+def parse_syllabus(base: Any, description: Any) -> dict:
+    """Merge getCrsOutlineBase and getCrsOutlineDescription; numeric duplicate keys are dropped."""
+    base = base if isinstance(base, dict) else {}
+    description = description if isinstance(description, dict) else {}
+    out: dict[str, Any] = {
+        "acysem": f"{base.get('acy', '')}{base.get('semester', '')}" or None,
+        "cos_id": base.get("cos_id") or None,
+        "cos_code": base.get("cos_code") or None,
+        "name": base.get("cos_name") or None,
+        "name_en": base.get("cos_eng_name") or None,
+        "teacher": base.get("tea_name") or None,
+        "type": base.get("sel_type_name") or None,
+        "type_en": base.get("sel_type_eng_name") or None,
+        "department": (base.get("dep_name") or "").strip() or None,
+        "department_en": base.get("depEName") or None,
+        "credit": _to_float(base.get("cos_credit")),
+    }
+    for key, raw in SYLLABUS_FIELDS.items():
+        value = description.get(raw)
+        value = _strip_html(value).strip() if isinstance(value, str) else None
+        out[key] = value if value and value != "None" else None
+    return out
+
+
+@app.command(help="Read a course syllabus: outline, prerequisites, textbook, grading, office hours and contact.")
+def syllabus(
+    cos_id: str = typer.Argument(..., help="Course ID like 535702, or an E3 shortname like 1151.535702."),
+    acysem: Optional[str] = typer.Option(None, "--acysem", help="Semester code like 1151, for a bare id. Default: the semester in session."),
+) -> None:
+    own_sem, bare = split_e3_id(cos_id)
+    try:
+        sem = own_sem or acysem or _default_acysem()
+        acy, term = _split_acysem(sem)
+        form = {"acy": acy, "sem": term, "cos_id": bare}
+        data = parse_syllabus(_call("main/getCrsOutlineBase", form), _call("main/getCrsOutlineDescription", form))
+    except TimetableError as e:
+        _fail_from(e)
+        return
+    if not data["cos_id"] and not any(data[k] for k in SYLLABUS_FIELDS):
+        fail("no syllabus found", why=f"{bare} in {sem}", hint="check the cos_id and semester with `timetable lookup`")
+    emit(data, {"acysem": sem}, human=lambda d, _m: console.print_json(data=d))
 
 
 @app.command(help="Static reference table: period code -> start/end time, and day-letter -> weekday name.")

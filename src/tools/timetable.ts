@@ -25,11 +25,11 @@ export const timetableTools: ToolboxTool[] = [
   }),
   scriptTool({
     name: "timetable_search_courses",
-    description: "Use to find when and where a course meets by name, teacher or course code; returns day, period and room per course, and broad Chinese names return many duplicates, so narrow with by=code or acysem.",
+    description: "Use to find when and where a course meets by name, teacher or course code; returns day, period, room, seat limit, registered count and seats left per course; broad Chinese names return many duplicates, so narrow with by=code or acysem.",
     inputSchema: {
       query: z.string().describe("Search text: course name, teacher name, or course code, depending on `by`."),
       by: z.enum(["name", "teacher", "code"]).optional().describe("Field to search. Default: name."),
-      acysem: z.string().optional().describe("Semester code like 1151. Default: latest semester."),
+      acysem: z.string().optional().describe("Semester code like 1151. Default: the semester in session today."),
     },
     annotations: read,
     script,
@@ -46,10 +46,10 @@ export const timetableTools: ToolboxTool[] = [
   }),
   scriptTool({
     name: "timetable_lookup_courses",
-    description: "Use to get meeting times for known course IDs (the part after the dot in an E3 shortname like 1151.535702, up to 20); returns day, period and room per course and lists the IDs that did not match.",
+    description: "Use to get meeting times and seats for known courses, by cos_id or by E3 shortname like 1151.535702 (up to 20); returns day, period, room, seats left per course and lists the IDs that did not match.",
     inputSchema: {
-      cos_ids: z.array(z.union([z.string(), z.number()])).max(20).describe("One or more course IDs (cos_id), e.g. 535702. Max 20 per call."),
-      acysem: z.string().optional().describe("Semester code like 1151. Default: latest semester."),
+      cos_ids: z.array(z.union([z.string(), z.number()])).max(20).describe("Course IDs like 535702, or E3 shortnames like 1151.535702 that carry their own semester. Max 20 per call."),
+      acysem: z.string().optional().describe("Semester code like 1151. Default: the semester in session today."),
     },
     annotations: read,
     script,
@@ -59,6 +59,25 @@ export const timetableTools: ToolboxTool[] = [
     buildArgs: (input) => {
       const argv = ["lookup", ...input.cos_ids.map(String)];
       pushFlag(argv, "--acysem", input.acysem);
+      return argv;
+    },
+  }),
+  scriptTool({
+    name: "timetable_get_syllabus",
+    description: "Use to read a course syllabus before choosing or studying for it; returns outline, prerequisites, textbook, grading, teaching method, office hours and contact, with no login.",
+    inputSchema: {
+      cos_id: z.union([z.string(), z.number()]).describe("Course ID like 535702, or an E3 shortname like 1151.535702."),
+      acysem: z.string().optional().describe("Semester code like 1151, for a bare cos_id. Default: the semester in session today."),
+    },
+    annotations: read,
+    script,
+    requires,
+    envelope,
+    timeoutMs,
+    buildArgs: (input) => {
+      const argv = ["syllabus"];
+      pushFlag(argv, "--acysem", input.acysem);
+      argv.push(String(input.cos_id));
       return argv;
     },
   }),
