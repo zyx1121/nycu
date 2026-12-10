@@ -3,8 +3,8 @@ import { pushFlag } from "../core/argv.ts";
 import { scriptTool, type ToolboxTool } from "../core/tool.ts";
 
 const script = "nycu.py";
-/** Reads/writes macOS Keychain items and drives headless Chromium; only makes sense on Loki's Mac. */
-const requires = ["platform:darwin", "binary:uv"];
+/** Reads the portal secrets (macOS Keychain, or the kilo secrets store on Linux) and drives headless Chromium. */
+const requires = ["binary:uv"];
 const envelope = true;
 const timeoutMs = 60000;
 

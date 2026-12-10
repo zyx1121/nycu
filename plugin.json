@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "nycu",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "NYCU portal, E3 coursework, public timetable, part-time attendance and university payments through MCP.",
   "author": {
     "name": "zyx1121",

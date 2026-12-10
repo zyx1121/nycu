@@ -5,7 +5,7 @@ Claude Code and Codex plugin: a Bun MCP server (`src/`, bundled to `dist/server.
 ## Rules
 
 - A tool that writes (attendance, logout) needs `confirm=true`, and attendance tools also take `dry_run`. Keep both.
-- Never pass a password or a TOTP secret through an MCP tool. Logins read the Keychain or use a hidden prompt.
+- Never pass a password or a TOTP secret through an MCP tool. Logins read the Keychain (macOS), the kilo secrets store (Linux) or a hidden prompt.
 - Never print a token, a token URL or a password in tool output, errors or logs.
 - Keep tool names, parameters and output schemas stable. A change to any of them is a breaking change.
 - `plugin.json` and `mcp.json` are the manifest sources. Do not hand-edit the generated `.claude-plugin/plugin.json`, `.mcp.json` or `dist/server.js`.

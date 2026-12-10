@@ -20,8 +20,10 @@ import http.cookiejar
 import json
 import os
 import re
+import shutil
 import ssl
 import subprocess
+import sys
 import time
 from _paths import config_path
 from pathlib import Path
@@ -77,17 +79,41 @@ def scrub(text: Optional[str], *secrets: str) -> Optional[str]:
 
 
 # ── credentials ──────────────────────────────────────────────────
-# Keychain services: the portal password and the otpauth:// TOTP URI, both
-# with the student id as the account.
+# Secret names: the portal password and the otpauth:// TOTP URI, both with
+# the student id as the account. On macOS they are Keychain services; on
+# Linux they live in the kilo secrets store (`kilo-secrets get`).
 PORTAL_SERVICE = "kilo/nycu-portal"
 TOTP_SERVICE = "kilo/nycu-totp"
 
 
 def creds() -> tuple[str, str, str]:
-    """Return (account, password, totp_uri) from macOS Keychain."""
-    account, password = _keychain(PORTAL_SERVICE)
-    _, totp_uri = _keychain(TOTP_SERVICE)
+    """Return (account, password, totp_uri) from the Keychain or the kilo secrets store."""
+    account, password = secret(PORTAL_SERVICE)
+    _, totp_uri = secret(TOTP_SERVICE)
     return account, password, totp_uri
+
+
+def secret(service: str) -> tuple[str, str]:
+    """Return (account, value) of one secret: Keychain on macOS, kilo secrets store elsewhere."""
+    if sys.platform == "darwin":
+        return _keychain(service)
+    return _kilo_secret(service)
+
+
+def _kilo_secret(service: str) -> tuple[str, str]:
+    cli = shutil.which("kilo-secrets") or str(Path.home() / ".local/bin/kilo-secrets")
+    hint = f"kilo-secrets set {service} --account <student id>   (value on stdin)"
+    fields = []
+    for field in ("account", "value"):
+        try:
+            out = subprocess.run([cli, "get", service, field], capture_output=True, text=True, timeout=30)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            raise PortalError("nycu credentials missing", why=f"kilo-secrets could not run: {e}", hint=hint) from e
+        if out.returncode != 0 or not out.stdout.strip():
+            # stderr names the secret and field only; it never carries a value.
+            raise PortalError("nycu credentials missing", why=f"kilo secret '{service}' has no {field}: {out.stderr.strip()[:200]}", hint=hint)
+        fields.append(out.stdout.strip())
+    return fields[0], fields[1]
 
 
 def _keychain(service: str) -> tuple[str, str]:
@@ -185,7 +211,7 @@ def login() -> str:
                     raise PortalError(
                         "portal login did not reach the 2FA step",
                         why=scrub(body[:600], password),
-                        hint="check the account/password in Keychain, or that the portal UI hasn't changed",
+                        hint="check the account/password in the Keychain or kilo secrets store, or that the portal UI hasn't changed",
                     )
 
                 dialog.locator("input.el-input__inner").first.fill(totp(totp_uri))
@@ -201,7 +227,7 @@ def login() -> str:
         raise PortalError(
             "portal login failed",
             why=scrub(str(e), password),
-            hint="call `nycu_setup` to install Chromium, or check the account/password/TOTP secret in Keychain",
+            hint="call `nycu_setup` to install Chromium, or check the account/password/TOTP secret in the Keychain or kilo secrets store",
         ) from e
 
     tok = cookies.get("userToken")
