@@ -87,6 +87,22 @@ class InitStoreTest(unittest.TestCase):
             keychain.assert_not_called()
             kilo.assert_not_called()
 
+    def test_environment_fills_in_when_nothing_is_stored(self):
+        env = {"NYCU_STUDENT_ID": "s1234", "NYCU_PASSWORD": "fake-pass", "NYCU_TOTP": "jbsw y3dp ehpk 3pxp"}
+        with patch.dict(_store.os.environ, env):
+            self.assertEqual(portal.secret("kilo/nycu-portal"), ("s1234", "fake-pass"))
+            account, uri = portal.secret("kilo/nycu-totp")
+            self.assertEqual(account, "s1234")
+            self.assertIn("secret=JBSWY3DPEHPK3PXP", uri)
+            _store.put("portal", "s9999", "stored-pass")
+            self.assertEqual(portal.secret("kilo/nycu-portal"), ("s9999", "stored-pass"))
+
+    def test_environment_salary_and_partial_values(self):
+        self.assertEqual(_store.from_env("salaryweb", {"NYCU_NATIONAL_ID": "a123456789", "NYCU_SALARY_PASSWORD": "x"}), ("A123456789", "x"))
+        self.assertEqual(_store.from_env("national-id", {"NYCU_NATIONAL_ID": "a123456789"}), ("A123456789", "A123456789"))
+        self.assertIsNone(_store.from_env("portal", {"NYCU_PASSWORD": "x"}))
+        self.assertEqual(_store.from_env("totp", {"NYCU_STUDENT_ID": "s1", "NYCU_TOTP": "otpauth://totp/a?secret=AB"}), ("s1", "otpauth://totp/a?secret=AB"))
+
     def test_nothing_stored_points_at_init(self):
         with patch.object(portal.sys, "platform", "linux"), patch.object(portal.shutil, "which", return_value=None), patch.object(portal.Path, "home", return_value=Path(tempfile.mkdtemp())):
             with self.assertRaisesRegex(portal.PortalError, "credentials missing") as ctx:

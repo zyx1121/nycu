@@ -51,6 +51,7 @@ You need [Node.js](https://nodejs.org) 20 or later and [uv](https://docs.astral.
    | Claude Code | `claude mcp add --scope user --transport stdio nycu -- npx -y @zyx1121/nycu` |
    | Claude Code plugin | `claude plugin marketplace add zyx1121/marketplace`, then `claude plugin install nycu@zyx1121` |
    | Codex | `codex mcp add nycu -- npx -y @zyx1121/nycu` |
+   | Muse Code | `muse mcp add nycu --user -- npx -y @zyx1121/nycu` (writes `~/.config/muse/settings.json`) |
    | Claude Desktop | add the JSON below to `claude_desktop_config.json` (Settings, Developer, Edit Config) |
    | VS Code | [![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_Server-0098FF?style=flat-square&logo=visualstudiocode&logoColor=white)](https://insiders.vscode.dev/redirect/mcp/install?name=nycu&config=%7B%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40zyx1121%2Fnycu%22%5D%7D) |
    | Cursor | [![Install in Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/en/install-mcp?name=nycu&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkB6eXgxMTIxL255Y3UiXX0%3D) |
@@ -78,6 +79,20 @@ You need [Node.js](https://nodejs.org) 20 or later and [uv](https://docs.astral.
 **Salary system**: salaryweb has its own password, with your national ID number as the user name. init asks for it at the end, and you can skip it. salaryweb locks the account after 6 wrong passwords.
 
 **Agents**: the [`nycu-setup` skill](skills/nycu-setup/SKILL.md) tells an agent how to walk you through init. You type the secrets in your terminal, never in the chat.
+
+**Meta Muse**: the Muse agent runs on its own cloud VM, so it can install and run nycu there. Paste this prompt into Muse:
+
+```text
+Install the NYCU MCP server (npm package @zyx1121/nycu) on your VM and use it for my NYCU questions.
+1. Install Node.js 20 or later and uv (https://docs.astral.sh/uv/).
+2. Check which NYCU systems your VM can reach: run curl -s -o /dev/null -w "%{http_code}\n" on https://portal.nycu.edu.tw/, https://e3p.nycu.edu.tw/, https://timetable.nycu.edu.tw/ and https://cos.nycu.edu.tw/, and tell me the results.
+3. Ask me for NYCU_STUDENT_ID, NYCU_PASSWORD and NYCU_TOTP through your secure credentials prompt. Never ask for them in chat, never print them, and give them to nycu only as environment variables.
+4. With those variables set, run npx -y @zyx1121/nycu login e3 to get an E3 token.
+5. Run npx -y @zyx1121/nycu as an MCP server over stdio, list its tools, and call timetable_list_semesters to check that it works.
+```
+
+> [!WARNING]
+> This prompt has not been tried in Muse yet. With it, your password and TOTP secret live on Meta's VM, not on your machine. nycu reads them from `NYCU_STUDENT_ID`, `NYCU_PASSWORD` and `NYCU_TOTP` (an `otpauth://` URI or the base32 secret) only when nothing is stored. Some NYCU systems do not answer outside Taiwan; see [Limits](#limits).
 
 | Stored item | Where | Remove with |
 |-------------|-------|-------------|
@@ -114,6 +129,7 @@ You need [Node.js](https://nodejs.org) 20 or later and [uv](https://docs.astral.
 | E3 token | `NYCU_E3P_CONFIG` | `~/.config/nycu/e3p.json` |
 | E3 overrides | `NYCU_E3P_TOKEN`, `NYCU_E3P_USERID`, `NYCU_E3P_BASE`, `NYCU_E3P_SERVICE` | from the E3 token file |
 | Credential store | `NYCU_CREDENTIAL_STORE=file` forces the mode 600 file | the OS credential store |
+| Secrets without init | `NYCU_STUDENT_ID`, `NYCU_PASSWORD`, `NYCU_TOTP`, and `NYCU_NATIONAL_ID`, `NYCU_SALARY_PASSWORD` for salaryweb; read only when nothing is stored | unset |
 | Platform override, tests only | `NYCU_FORCE_PLATFORM` | the real platform |
 
 Token files follow `XDG_CONFIG_HOME`. Older setups still work: the Keychain items `kilo/nycu-portal`, `kilo/nycu-totp`, `kilo/nycu-salaryweb` and `kilo/national-id` on macOS, and the same names in the kilo secrets store on Linux.
@@ -133,6 +149,7 @@ The Node server registers the tools for the platform at startup, without logging
 ## Limits
 
 - Attendance needs the campus network, so its tools register on macOS only.
+- Outside Taiwan, some systems do not answer. From a US cloud host, E3, class leave, the phone directory, salaryweb and attendance timed out, and the registrar answered 403. The portal, timetable, course selection and payments answered. From a Taiwan home connection, all answered.
 - The class leave system only answers campus addresses. Off campus, connect to the NYCU VPN first.
 - The portal's own events service sometimes answers with an empty body after about 20 seconds. `nycu_list_events` then fails with a clear error.
 - The payment system sometimes stalls or answers 500. `nycu_list_payments` tries 3 times, so a call can take about a minute.

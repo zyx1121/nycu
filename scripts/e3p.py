@@ -204,8 +204,8 @@ def _fmt_ts(ts: Optional[int], fmt: str = "%Y-%m-%d %H:%M") -> str:
 # ── login / logout / whoami ─────────────────────────────────────
 @app.command(help="Exchange username/password for a WS token; store at ~/.config/nycu/e3p.json.")
 def login(
-    username: str = typer.Option(..., "--username", "-u", prompt=True, help="Moodle login (often student ID, not display username)"),
-    password: str = typer.Option(..., "--password", "-p", prompt=True, hide_input=True, envvar="NYCU_E3P_PASSWORD", show_envvar=False),
+    username: str = typer.Option(..., "--username", "-u", prompt=True, envvar="NYCU_STUDENT_ID", show_envvar=False, help="Moodle login (often student ID, not display username)"),
+    password: str = typer.Option(..., "--password", "-p", prompt=True, hide_input=True, envvar=["NYCU_E3P_PASSWORD", "NYCU_PASSWORD"], show_envvar=False),
     base: str = typer.Option(BASE_DEFAULT, "--base", help="Moodle site root"),
     service: str = typer.Option(SERVICE_DEFAULT, "--service", help="WS service shortname"),
 ) -> None:
