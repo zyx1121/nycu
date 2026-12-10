@@ -35486,11 +35486,42 @@ var paymentsTools = [
   })
 ];
 
-// src/tools/timetable.ts
-var script5 = "timetable.py";
+// src/tools/salary.ts
+var script5 = "salary.py";
 var requires5 = ["binary:uv"];
 var envelope5 = true;
-var timeoutMs5 = 60000;
+var timeoutMs5 = 180000;
+var day2 = exports_external.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+var salaryTools = [
+  scriptTool({
+    name: "nycu_list_salary",
+    description: "List every pay item NYCU's salary and income tax system (salaryweb) shows between two dates: lecture fees, travel reimbursements, honoraria, scholarships and cashier payments, each with the pay date, type, memo, gross, deductions and net in TWD, the receiving bank and account's last 4 digits, and the pay slip's lines. Use it for university deposits that nycu_list_payments does not list. salaryweb keeps about the last 3 years.",
+    inputSchema: {
+      from: day2.optional().describe("First day, YYYY-MM-DD. Default: January 1 of this year."),
+      to: day2.optional().describe("Last day, YYYY-MM-DD. Default: today."),
+      details: exports_external.boolean().optional().describe("Read each pay slip for its lines and account. Default: true; false is faster.")
+    },
+    annotations: { readOnlyHint: true, openWorldHint: true },
+    script: script5,
+    requires: requires5,
+    envelope: envelope5,
+    timeoutMs: timeoutMs5,
+    buildArgs: (input2) => {
+      const argv = ["list"];
+      pushFlag(argv, "--from", input2.from);
+      pushFlag(argv, "--to", input2.to);
+      if (input2.details === false)
+        argv.push("--no-details");
+      return argv;
+    }
+  })
+];
+
+// src/tools/timetable.ts
+var script6 = "timetable.py";
+var requires6 = ["binary:uv"];
+var envelope6 = true;
+var timeoutMs6 = 60000;
 var read4 = { readOnlyHint: true, openWorldHint: true };
 var timetableTools = [
   scriptTool({
@@ -35498,10 +35529,10 @@ var timetableTools = [
     description: "List NYCU timetable semester codes (e.g. 1151), newest first. Pass one as acysem to search/lookup, or omit it there to default to the latest semester.",
     inputSchema: {},
     annotations: read4,
-    script: script5,
-    requires: requires5,
-    envelope: envelope5,
-    timeoutMs: timeoutMs5,
+    script: script6,
+    requires: requires6,
+    envelope: envelope6,
+    timeoutMs: timeoutMs6,
     buildArgs: () => ["semesters"]
   }),
   scriptTool({
@@ -35513,10 +35544,10 @@ var timetableTools = [
       acysem: exports_external.string().optional().describe("Semester code like 1151. Default: latest semester.")
     },
     annotations: read4,
-    script: script5,
-    requires: requires5,
-    envelope: envelope5,
-    timeoutMs: timeoutMs5,
+    script: script6,
+    requires: requires6,
+    envelope: envelope6,
+    timeoutMs: timeoutMs6,
     truncationHint: "narrow with by=code, or add acysem to scope one semester",
     buildArgs: (input2) => {
       const argv = ["search", input2.query];
@@ -35533,10 +35564,10 @@ var timetableTools = [
       acysem: exports_external.string().optional().describe("Semester code like 1151. Default: latest semester.")
     },
     annotations: read4,
-    script: script5,
-    requires: requires5,
-    envelope: envelope5,
-    timeoutMs: timeoutMs5,
+    script: script6,
+    requires: requires6,
+    envelope: envelope6,
+    timeoutMs: timeoutMs6,
     buildArgs: (input2) => {
       const argv = ["lookup", ...input2.cos_ids.map(String)];
       pushFlag(argv, "--acysem", input2.acysem);
@@ -35548,22 +35579,22 @@ var timetableTools = [
     description: "Static reference table mapping NYCU period codes (1-9, y, z, n, a-d) to start/end times, plus day letters to weekday names. No network call.",
     inputSchema: {},
     annotations: read4,
-    script: script5,
-    requires: requires5,
-    envelope: envelope5,
-    timeoutMs: timeoutMs5,
+    script: script6,
+    requires: requires6,
+    envelope: envelope6,
+    timeoutMs: timeoutMs6,
     buildArgs: () => ["periods"]
   })
 ];
 
 // src/tools/index.ts
-var allTools = [...e3pTools, ...nycuTools, ...paymentsTools, ...parttimeTools, ...timetableTools];
+var allTools = [...e3pTools, ...nycuTools, ...paymentsTools, ...salaryTools, ...parttimeTools, ...timetableTools];
 // plugin.json
 var plugin_default = {
   $schema: "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   name: "nycu",
-  version: "0.6.0",
-  description: "NYCU portal, E3 coursework, public timetable, part-time attendance and university payments through MCP.",
+  version: "0.7.0",
+  description: "NYCU portal, E3 coursework, public timetable, part-time attendance, university payments and the salary system through MCP.",
   author: {
     name: "zyx1121",
     url: "https://github.com/zyx1121"

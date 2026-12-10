@@ -19,7 +19,7 @@ $ timetable_list_semesters
 {"data": ["1151", "114X", "1142", "1141", "113X", ...], "metadata": {"count": 83}}
 ```
 
-陽明交大的學生要在三個網站之間切換：E3 課程、課表和兼任簽到。這個 plugin 給 Codex 和 Claude Code 26 個工具，所有會寫入的工具都要明確確認。
+陽明交大的學生要在三個網站之間切換：E3 課程、課表和兼任簽到。這個 plugin 給 Codex 和 Claude Code 28 個工具，所有會寫入的工具都要明確確認。
 
 ## 功能
 
@@ -28,7 +28,8 @@ $ timetable_list_semesters
 - **使用入口網站登入**：透過陽明交大單一登入查身分、系統和活動(5 個工具)。
 - **兼任簽到**：狀態、簽到和簽退，有 `confirm` 和 `dry_run`(3 個工具)。
 - **查學校付款**：出納撥還(附傳票摘要)和每月薪資，來自出納付款查詢系統(1 個工具)。
-- **依平台註冊**：macOS 有全部 27 個工具，Linux 有 24 個(簽到要校內網路，只在 macOS 註冊)。
+- **查各類薪資入帳**：演講費、差旅費等非固定所得，附每張明細的項目，來自薪資暨所得稅系統(1 個工具)。
+- **依平台註冊**：macOS 有全部 28 個工具，Linux 有 25 個(簽到要校內網路，只在 macOS 註冊)。
 
 ## 快速開始
 
@@ -49,6 +50,7 @@ Codex：先 `codex plugin marketplace add zyx1121/marketplace`，再 `codex plug
 | 課表 | `timetable_list_semesters`、`timetable_search_courses`、`timetable_lookup_courses`、`timetable_get_periods` | 不需要，macOS 或 Linux |
 | 入口網站 | `nycu_setup`、`nycu_whoami`、`nycu_list_systems`、`nycu_list_events`、`nycu_logout` | 入口網站密鑰(macOS 鑰匙圈或 Linux 的 kilo-secrets)和 Playwright Chromium |
 | 出納 | `nycu_list_payments` | 入口網站登入，不限網路 |
+| 薪資 | `nycu_list_salary` | 薪資系統密碼(`kilo/nycu-salaryweb`)，不限網路 |
 | 簽到 | `parttime_get_status`、`parttime_sign_in`、`parttime_sign_out` | 入口網站登入和校內網路 |
 
 - **E3 登入**：在 plugin 目錄執行一次 `uv run scripts/e3p.py login`。密碼用隱藏提示輸入，不會經過對話。
