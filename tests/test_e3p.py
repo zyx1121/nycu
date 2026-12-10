@@ -142,5 +142,25 @@ class ReadToolsTest(unittest.TestCase):
         self.assertEqual(rows[0]["attempts_allowed"], 2)
         self.assertEqual(rows[0]["attempts"][0]["state"], "finished")
 
+    def test_due_overdue_flag(self):
+        now = 1_700_000_000
+        seen = {}
+        def ws(function, **params):
+            seen.update(params)
+            return {"events": [
+                {"name": "Past Due", "timesort": now - 3600, "course": {"shortname": "CS", "id": 1}, "url": "https://example.test/1", "modulename": "assign", "instance": 10},
+                {"name": "Upcoming", "timesort": now + 3600, "course": {"shortname": "CS", "id": 1}, "url": "https://example.test/2", "modulename": "assign", "instance": 11},
+            ]}
+        fake_dt = MagicMock()
+        fake_dt.now.return_value.timestamp.return_value = now
+        with patch.object(e3p, "datetime", fake_dt):
+            rows_default = self.run_command(e3p.due, ws, days=7, limit=10, overdue=False)["data"]
+            self.assertEqual(seen["timesortfrom"], now)
+            self.assertEqual([r["overdue"] for r in rows_default], [True, False])
+
+            rows_overdue = self.run_command(e3p.due, ws, days=7, limit=10, overdue=True)["data"]
+            self.assertEqual(seen["timesortfrom"], now - 7 * 86400)
+            self.assertEqual([(r["name"], r["overdue"]) for r in rows_overdue], [("Past Due", True), ("Upcoming", False)])
+
 
 if __name__ == "__main__": unittest.main()

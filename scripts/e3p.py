@@ -359,12 +359,14 @@ def assignments(
 def due(
     days: int = typer.Option(14, "--days", "-d", help="Look ahead window"),
     limit: int = typer.Option(50, "--limit", "-n"),
+    overdue: bool = typer.Option(False, "--overdue", help="Include overdue items from the past N days"),
 ) -> None:
     now = int(datetime.now().timestamp())
+    start = now - days * 86400 if overdue else now
     later = now + days * 86400
     res = _ws(
         "core_calendar_get_action_events_by_timesort",
-        timesortfrom=now,
+        timesortfrom=start,
         timesortto=later,
         limitnum=limit,
     )
@@ -373,6 +375,7 @@ def due(
         {
             "name": e["name"],
             "timesort": e["timesort"],
+            "overdue": e["timesort"] < now,
             "course": (e.get("course") or {}).get("shortname"),
             "courseid": (e.get("course") or {}).get("id"),
             "url": e.get("url"),
