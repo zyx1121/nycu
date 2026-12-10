@@ -1,6 +1,6 @@
 # Part-time attendance schedule
 
-An opt-in recipe that signs a part-time (兼任) project period in and out on a fixed schedule. It replaces [nycu-parttime-system-tester](https://github.com/zyx1121/nycu-parttime-system-tester).
+An opt-in recipe that signs a part-time project period in and out on a fixed schedule. It replaces [nycu-parttime-system-tester](https://github.com/zyx1121/nycu-parttime-system-tester).
 
 > [!WARNING]
 > Every scheduled run creates a real attendance record. Set it up only for your own job and your own hours.
