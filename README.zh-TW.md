@@ -27,7 +27,8 @@ $ timetable_list_semesters
 - **查公開課表**：課程、上課時間和節次，不用登入(4 個工具)。
 - **使用入口網站登入**：透過陽明交大單一登入查身分、系統和活動(5 個工具)。
 - **兼任簽到**：狀態、簽到和簽退，有 `confirm` 和 `dry_run`(3 個工具)。
-- **依平台註冊**：macOS 有全部 26 個工具，Linux 有 E3 和課表的 18 個。
+- **查學校付款**：出納撥還(附傳票摘要)和每月薪資，來自出納付款查詢系統(1 個工具)。
+- **依平台註冊**：macOS 有全部 27 個工具，Linux 有 24 個(簽到要校內網路，只在 macOS 註冊)。
 
 ## 快速開始
 
@@ -46,7 +47,8 @@ Codex：先 `codex plugin marketplace add zyx1121/marketplace`，再 `codex plug
 |------|------|------|
 | E3 | `e3p_whoami`、`e3p_list_courses`、`e3p_list_assignments`、`e3p_list_due`、`e3p_list_announcements`、`e3p_get_discussion`、`e3p_list_updates`、`e3p_list_notifications`、`e3p_list_quizzes`、`e3p_get_submission`、`e3p_list_grades`、`e3p_get_content`、`e3p_download_file`、`e3p_logout` | E3 權杖，macOS 或 Linux |
 | 課表 | `timetable_list_semesters`、`timetable_search_courses`、`timetable_lookup_courses`、`timetable_get_periods` | 不需要，macOS 或 Linux |
-| 入口網站 | `nycu_setup`、`nycu_whoami`、`nycu_list_systems`、`nycu_list_events`、`nycu_logout` | macOS 鑰匙圈和 Playwright Chromium |
+| 入口網站 | `nycu_setup`、`nycu_whoami`、`nycu_list_systems`、`nycu_list_events`、`nycu_logout` | 入口網站密鑰(macOS 鑰匙圈或 Linux 的 kilo-secrets)和 Playwright Chromium |
+| 出納 | `nycu_list_payments` | 入口網站登入，不限網路 |
 | 簽到 | `parttime_get_status`、`parttime_sign_in`、`parttime_sign_out` | 入口網站登入和校內網路 |
 
 - **E3 登入**：在 plugin 目錄執行一次 `uv run scripts/e3p.py login`。密碼用隱藏提示輸入，不會經過對話。
@@ -77,7 +79,7 @@ Bun 的 MCP server 啟動時依平台註冊工具，只看平台和 uv，不會�
 
 - 簽到寫入是真的。逾時不代表已經回滾，逾時後請呼叫 `parttime_get_status` 確認。
 - 簽到需要校內網路，因為打卡系統只能從校內連線。
-- 入口網站和簽到工具需要 macOS，因為要用鑰匙圈。
+- 簽到工具只在 macOS 註冊，因為要校內網路。
 
 ## 其他
 

@@ -35328,7 +35328,7 @@ var e3pTools = [
 
 // src/tools/nycu.ts
 var script2 = "nycu.py";
-var requires2 = ["platform:darwin", "binary:uv"];
+var requires2 = ["binary:uv"];
 var envelope2 = true;
 var timeoutMs2 = 60000;
 var read2 = { readOnlyHint: true, openWorldHint: true };
@@ -35458,7 +35458,7 @@ var parttimeTools = [
 
 // src/tools/payments.ts
 var script4 = "payments.py";
-var requires4 = ["platform:darwin", "binary:uv"];
+var requires4 = ["binary:uv"];
 var envelope4 = true;
 var timeoutMs4 = 180000;
 var day = exports_external.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -35562,7 +35562,7 @@ var allTools = [...e3pTools, ...nycuTools, ...paymentsTools, ...parttimeTools, .
 var plugin_default = {
   $schema: "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   name: "nycu",
-  version: "0.5.0",
+  version: "0.6.0",
   description: "NYCU portal, E3 coursework, public timetable, part-time attendance and university payments through MCP.",
   author: {
     name: "zyx1121",

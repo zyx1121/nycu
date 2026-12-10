@@ -12,7 +12,8 @@ atom), then every other command reuses the cached JWT from
 `~/.config/utils/nycu.json`. Other portal-backed services (e.g. `parttime.py`)
 build on the same shared layer in `lib/_nycu_portal.py`.
 
-Creds come from macOS Keychain:
+Creds come from the macOS Keychain, or on Linux from the kilo secrets store
+(`kilo-secrets get <name> account|value`):
   service kilo/nycu-portal  account=<student id>  password=<portal password>
   service kilo/nycu-totp    account=<student id>  password=<otpauth://totp/... URI>
 """

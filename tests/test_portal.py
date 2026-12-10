@@ -56,4 +56,26 @@ class PortalRefreshTest(unittest.TestCase):
             token.assert_called_once_with()
 
 
+class SecretStoreTest(unittest.TestCase):
+    def _fake_cli(self, folder: str, body: str) -> str:
+        cli = Path(folder) / "kilo-secrets"
+        cli.write_text("#!/bin/sh\n" + body)
+        cli.chmod(0o755)
+        return str(cli)
+
+    def test_linux_reads_account_and_value_from_kilo_secrets(self):
+        with tempfile.TemporaryDirectory() as d:
+            cli = self._fake_cli(d, 'case "$3" in account) printf "s1234\\n";; value) printf "fake-pass\\n";; esac\n')
+            with patch.object(portal.sys, "platform", "linux"), patch.object(portal.shutil, "which", return_value=cli):
+                self.assertEqual(portal.secret("kilo/nycu-portal"), ("s1234", "fake-pass"))
+
+    def test_missing_secret_names_the_field_not_a_value(self):
+        with tempfile.TemporaryDirectory() as d:
+            cli = self._fake_cli(d, 'echo "no $3 for $2" >&2; exit 1\n')
+            with patch.object(portal.sys, "platform", "linux"), patch.object(portal.shutil, "which", return_value=cli):
+                with self.assertRaisesRegex(portal.PortalError, "credentials missing") as ctx:
+                    portal.secret("kilo/nycu-totp")
+                self.assertIn("has no account", ctx.exception.why)
+
+
 if __name__ == "__main__": unittest.main()
