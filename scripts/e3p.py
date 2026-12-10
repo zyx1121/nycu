@@ -421,7 +421,7 @@ def due(
             )
         console.print(t)
 
-    emit(rows, {"count": len(rows), "days": days, "truncated_courses": truncated}, human=human)
+    emit(rows, {"count": len(rows), "days": days}, human=human)
 
 
 # ── submission ──────────────────────────────────────────────────
@@ -658,7 +658,7 @@ def announcements(
             t.add_row(_fmt_ts(r["created"], "%m/%d %H:%M"), str(r["courseid"]), r["subject"] or "-", r["author"] or "-")
         console.print(t)
 
-    emit(rows, {"count": len(rows), "days": days}, human=human)
+    emit(rows, {"count": len(rows), "days": days, "truncated_courses": truncated}, human=human)
 
 
 @app.command(help="Discussions in a course's forums (all forum types, announcements included), newest activity first.")
