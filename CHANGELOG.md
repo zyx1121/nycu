@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.0](https://github.com/zyx1121/nycu/compare/v0.9.0...v0.10.0) (2026-12-10)
+
+
+### Features
+
+* read secrets from NYCU_* variables, add Muse Code and Meta Muse setup ([#22](https://github.com/zyx1121/nycu/issues/22)) ([5a23f47](https://github.com/zyx1121/nycu/commit/5a23f47b3d930b780132daf92f670966d7346dc9))
+
 ## [0.9.0](https://github.com/zyx1121/nycu/compare/v0.8.0...v0.9.0) (2026-12-10)
 
 
