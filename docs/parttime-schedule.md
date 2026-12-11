@@ -31,9 +31,11 @@ An opt-in recipe that signs a part-time project period in and out on a fixed sch
 
 Use 2 agents, one per action, so a run never decides its action from the clock. launchd runs a missed time when the Mac wakes, so each run also checks that it is within 10 minutes of its own time and skips otherwise: a Mac that slept through 08:00 records nothing at 09:30.
 
-Run this once, replacing `/opt/homebrew/bin` with the folder that holds `npx` and `uv`:
+Run this once, replacing `/opt/homebrew/bin` with the folder that holds `npx` and `uv`. Its first 2 lines remove the single agent of the earlier recipe (`tw.nycu.parttime`), which picks its action from the clock:
 
 ```sh
+launchctl unload ~/Library/LaunchAgents/tw.nycu.parttime.plist 2>/dev/null
+rm -f ~/Library/LaunchAgents/tw.nycu.parttime.plist
 for a in sign-in sign-out; do
   if [ $a = sign-in ]; then hours="8 13"; else hours="12 17"; fi
   times=""; ok=""

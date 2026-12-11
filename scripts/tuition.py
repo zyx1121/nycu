@@ -21,6 +21,7 @@ if _LIB not in _sys.path:
 
 import datetime as _dt
 import html as _html
+import os
 import re
 from typing import Any, Optional
 from urllib.error import URLError
@@ -107,6 +108,22 @@ def _target(out: Optional[_Path], name: str) -> _Path:
     return out.resolve()
 
 
+def _write_new(target: _Path, data: bytes) -> _Path:
+    """Writes data to a new file, readable by the owner only. An existing file is never replaced: the name gets ' (1)', ' (2)'."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    stem, suffix, n = target.stem, target.suffix, 1
+    while True:
+        try:
+            fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600)
+        except FileExistsError:
+            target = target.with_name(f"{stem} ({n}){suffix}")
+            n += 1
+            continue
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+        return target
+
+
 @app.command("download", help="Save one bill, payment note or receipt from `list` (receipts are PDF, bills and notes are HTML pages).")
 def download(
     bill_id: str = typer.Argument(..., help="An id from `list`, like receipt:1142:mcs:3551."),
@@ -126,9 +143,9 @@ def download(
         if "<base" not in page.lower():
             page = re.sub(r"(?i)<head>", f'<head><base href="{bill["url"]}">', page, count=1)
         data = page.encode("utf-8")
-    target = _target(out, f"nycu-tuition-{bill['kind']}-{bill['semester']}-{_dt.date.today():%Y%m%d}.{ext}")
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_bytes(data)
+    # The id's fee type and department tell two bills of one semester apart.
+    parts = [re.sub(r"[^A-Za-z0-9_-]+", "-", p).strip("-") for p in bill["id"].split(":")]
+    target = _write_new(_target(out, f"nycu-tuition-{'-'.join(p for p in parts if p)}-{_dt.date.today():%Y%m%d}.{ext}"), data)
     emit({"path": str(target), "format": ext, "size": len(data), "bill": bill}, human=lambda d, _m: console.print(f"[green]✓[/] {d['path']}"))
 
 

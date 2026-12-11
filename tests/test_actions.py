@@ -231,6 +231,12 @@ b = tuition.parse_bills(BILLS)
 check("tuition: three documents", len(b) == 3)
 check("tuition: newest semester first, bill before notes", [(x["semester"], x["kind"]) for x in b] == [("1151", "bill"), ("1151", "payment_notes"), ("1142", "receipt")])
 check("tuition: ids and urls", b[2]["id"] == "receipt:1142:mcs:0001" and b[2]["url"] == "https://tuition.nycu.edu.tw/student/std?annual=114&term=2&type=mcs&dep=0001" and b[2]["format"] == "pdf")
+import tempfile as _tempfile
+with _tempfile.TemporaryDirectory() as _d:
+    _first = tuition._write_new(tuition._target(Path(_d), "r.pdf"), b"one")
+    _second = tuition._write_new(tuition._target(Path(_d), "r.pdf"), b"two")
+    check("tuition: a second download keeps the first", _first.read_bytes() == b"one" and _second.name == "r (1).pdf" and _second.read_bytes() == b"two")
+    check("tuition: saved for the owner only", (_first.stat().st_mode & 0o777) == 0o600)
 
 # ── E3 warnings ──
 NONE = '<section id="region-main"><div role="main"><ul class="nav nav-tabs"><li><a class="nav-link active">說明</a></li></ul></div></section>'
