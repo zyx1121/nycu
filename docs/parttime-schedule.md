@@ -29,35 +29,46 @@ An opt-in recipe that signs a part-time project period in and out on a fixed sch
 
 ## macOS (launchd)
 
-Save as `~/Library/LaunchAgents/tw.nycu.parttime.plist`, replacing `/opt/homebrew/bin` with the folder that holds `npx` and `uv`:
+Use 2 agents, one per action, so a run never decides its action from the clock. launchd runs a missed time when the Mac wakes, so each run also checks that it is within 10 minutes of its own time and skips otherwise: a Mac that slept through 08:00 records nothing at 09:30.
 
-```xml
+Run this once, replacing `/opt/homebrew/bin` with the folder that holds `npx` and `uv`:
+
+```sh
+for a in sign-in sign-out; do
+  if [ $a = sign-in ]; then hours="8 13"; else hours="12 17"; fi
+  times=""; ok=""
+  for h in $hours; do
+    times="$times<dict><key>Hour</key><integer>$h</integer><key>Minute</key><integer>0</integer></dict>"
+    ok="$ok$(printf '%02d' $h)0[0-9]|"
+  done
+  cat > ~/Library/LaunchAgents/tw.nycu.parttime.$a.plist <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>Label</key><string>tw.nycu.parttime</string>
+  <key>Label</key><string>tw.nycu.parttime.$a</string>
   <key>ProgramArguments</key>
   <array>
     <string>/bin/sh</string><string>-c</string>
-    <string>case $(TZ=Asia/Taipei date +%H) in 08|13) a=sign-in;; *) a=sign-out;; esac; npx -y @zyx1121/nycu parttime $a --yes</string>
+    <string>case \$(TZ=Asia/Taipei date +%H%M) in ${ok%|}) exec npx -y @zyx1121/nycu parttime $a --yes;; *) echo "skip $a: missed its time";; esac</string>
   </array>
   <key>EnvironmentVariables</key>
   <dict><key>PATH</key><string>/opt/homebrew/bin:/usr/bin:/bin</string></dict>
   <key>StartCalendarInterval</key>
-  <array>
-    <dict><key>Hour</key><integer>8</integer><key>Minute</key><integer>0</integer></dict>
-    <dict><key>Hour</key><integer>12</integer><key>Minute</key><integer>0</integer></dict>
-    <dict><key>Hour</key><integer>13</integer><key>Minute</key><integer>0</integer></dict>
-    <dict><key>Hour</key><integer>17</integer><key>Minute</key><integer>0</integer></dict>
-  </array>
+  <array>$times</array>
   <key>StandardOutPath</key><string>/tmp/nycu-parttime.log</string>
   <key>StandardErrorPath</key><string>/tmp/nycu-parttime.log</string>
 </dict>
 </plist>
+PLIST
+  launchctl load ~/Library/LaunchAgents/tw.nycu.parttime.$a.plist
+done
 ```
 
-The times in `StartCalendarInterval` follow the Mac's time zone, so the Mac must be set to Taipei time. Load it with `launchctl load ~/Library/LaunchAgents/tw.nycu.parttime.plist`, and remove it with `launchctl unload` and deleting the file.
+- `tw.nycu.parttime.sign-in` runs at 08:00 and 13:00, and only signs in.
+- `tw.nycu.parttime.sign-out` runs at 12:00 and 17:00, and only signs out.
+- The times in `StartCalendarInterval` follow the Mac's time zone, so the Mac must be set to Taipei time.
+- Remove both with `launchctl unload` on each plist and deleting the 2 files.
 
 ## Linux (cron)
 

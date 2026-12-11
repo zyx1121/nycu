@@ -36278,7 +36278,7 @@ var registTools = [
     name: "regist_get_certificate",
     description: "Use when the student needs an enrollment certificate (在學證明); saves the registrar's free certificate as a JPEG (as issued) or a PDF wrap, and returns the absolute path and format.",
     inputSchema: {
-      out: exports_external.string().optional().describe("File or directory to save to. Default: ~/Downloads, else the server's working directory."),
+      out: exports_external.string().optional().describe("File or directory to save to. Default: ~/Downloads, else the server's working directory. Never overwrites: an existing name gets a numbered one. A file name with a suffix must match the format."),
       format: exports_external.enum(["jpg", "pdf"]).optional().describe("jpg is the file the registrar issues; pdf wraps the same image. Default: jpg.")
     },
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
