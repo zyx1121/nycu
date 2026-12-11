@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.0](https://github.com/zyx1121/nycu/compare/v0.12.0...v0.13.0) (2026-12-11)
+
+
+### Features
+
+* classroom booking, conduct score, financial aid, learning portfolio and student ID ([#34](https://github.com/zyx1121/nycu/issues/34)) ([ef11d03](https://github.com/zyx1121/nycu/commit/ef11d037c18e23098351df96ce858517367857bb))
+
 ## [0.12.0](https://github.com/zyx1121/nycu/compare/v0.11.0...v0.12.0) (2026-12-11)
 
 
