@@ -3,7 +3,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["typer", "rich", "playwright>=1.57", "keyring>=25"]
 # ///
-"""NYCU card office atoms (card.nycu.edu.tw, 卡務管理系統): my student cards, loss reports.
+"""NYCU card office atoms (card.nycu.edu.tw, the card management system): my student cards, loss reports.
 
 The portal relay lands on /sso_login/?data=<JWT>; its payload carries the
 access token for the API. Every API call is a multipart POST whose `data`
