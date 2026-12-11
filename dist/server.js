@@ -35152,7 +35152,7 @@ var campusLifeTools = [
   }),
   scriptTool({
     name: "classroom_find_free",
-    description: "Use to find classrooms free to book for a time slot on one campus (教室借用); returns each free room with its building. Booking itself stays on the website.",
+    description: "Use to find classrooms free to book for a time slot on one campus (教室借用); returns each free room with its building. Book one with classroom_book.",
     inputSchema: {
       date: exports_external.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe("YYYY-MM-DD."),
       from: exports_external.string().regex(/^\d{2}:\d{2}$/).describe("Start, HH:MM."),
@@ -35229,6 +35229,120 @@ var campusLifeTools = [
     envelope,
     timeoutMs,
     buildArgs: () => ["student-id"]
+  }),
+  scriptTool({
+    name: "classroom_list_reasons",
+    description: "Use to see the booking reasons (借用事由) the classroom system offers, with whether each carries a fee and its discount; classroom_book takes one of their ids.",
+    inputSchema: {},
+    annotations: readOnly,
+    script: "classroom.py",
+    requires,
+    envelope,
+    timeoutMs,
+    buildArgs: () => ["reasons"]
+  }),
+  scriptTool({
+    name: "classroom_book",
+    description: "Use when the student wants to book a classroom (借教室) for a block of periods on one day. Without confirm it only previews: the room, the time, the reason, the fee and whether the room's office must review it; nothing is sent. With confirm=true it sends the booking, and a reviewed booking notifies that office. If the booking profile has no mobile number, pass phone; confirm then saves it to the profile as the website does. Preview first, show it to the student, then confirm. A real booking has not been tested yet.",
+    inputSchema: {
+      date: exports_external.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe("YYYY-MM-DD."),
+      periods: exports_external.string().regex(/^[1-9a-dnA-DN]+$/).describe("Consecutive period codes, e.g. 34 (10:10 to 12:00) or 5678. Codes: 1-4, n (noon), 5-9, a-d."),
+      room: exports_external.string().describe("Room code from classroom_find_free, e.g. EC015."),
+      reason: exports_external.string().describe("Reason id from classroom_list_reasons."),
+      notes: exports_external.string().optional().describe("What the room is for (用途說明). Required to send."),
+      campus: exports_external.string().optional().describe("Part of a room group name, e.g. 光復, 陽明, 博愛. Default: 光復."),
+      phone: exports_external.string().regex(/^\d{8,12}$/).optional().describe("Contact mobile, digits only. Needed when the booking profile has none."),
+      confirm: exports_external.boolean().optional().describe("true sends the booking. Omit to preview.")
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    script: "classroom.py",
+    requires,
+    envelope,
+    timeoutMs,
+    buildArgs: (input2) => {
+      const argv = ["book"];
+      pushFlag(argv, "--date", input2.date);
+      pushFlag(argv, "--periods", input2.periods);
+      pushFlag(argv, "--room", input2.room);
+      pushFlag(argv, "--reason", input2.reason);
+      pushFlag(argv, "--notes", input2.notes);
+      pushFlag(argv, "--campus", input2.campus);
+      pushFlag(argv, "--phone", input2.phone);
+      pushFlag(argv, "--confirm", input2.confirm);
+      return argv;
+    }
+  }),
+  scriptTool({
+    name: "classroom_cancel_booking",
+    description: "Use when the student wants to cancel one of their classroom bookings. Without confirm it only shows the booking; with confirm=true it cancels it. Not yet tested against a real booking.",
+    inputSchema: {
+      booking_id: exports_external.string().describe("Booking id from classroom_list_bookings."),
+      reason: exports_external.string().optional().describe("Why it is cancelled. Required to cancel."),
+      confirm: exports_external.boolean().optional().describe("true cancels it. Omit to preview.")
+    },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
+    script: "classroom.py",
+    requires,
+    envelope,
+    timeoutMs,
+    buildArgs: (input2) => {
+      const argv = ["cancel"];
+      pushFlag(argv, "--id", input2.booking_id);
+      pushFlag(argv, "--reason", input2.reason);
+      pushFlag(argv, "--confirm", input2.confirm);
+      return argv;
+    }
+  }),
+  scriptTool({
+    name: "card_get_cards",
+    description: "Use to check the student's physical cards at the card office (卡務, 學生證): serial number, card type such as 悠遊卡, identity, issue date, whether it has a stored-value purse, and any loss reports (掛失) with their status.",
+    inputSchema: {},
+    annotations: readOnly,
+    script: "card.py",
+    requires,
+    envelope,
+    timeoutMs,
+    buildArgs: () => ["cards"]
+  }),
+  scriptTool({
+    name: "card_report_loss",
+    description: "Use when the student wants to report their student card lost or damaged (學生證掛失). Without confirm it only previews: the card, the reason, and for a card with a stored-value purse the contact details taken from their card office profile; nothing is sent. With confirm=true it reports the card, and the card office blocks it. A purse refund by bank transfer is only on the website. Preview first, show it to the student, then confirm. A real report has not been tested yet.",
+    inputSchema: {
+      serial_no: exports_external.string().describe("The card's serial_no from card_get_cards."),
+      reason: exports_external.enum(["lost", "damaged"]).optional().describe("lost (遺失) or damaged (損壞). Default: lost."),
+      confirm: exports_external.boolean().optional().describe("true sends the report. Omit to preview.")
+    },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
+    script: "card.py",
+    requires,
+    envelope,
+    timeoutMs,
+    buildArgs: (input2) => {
+      const argv = ["report-loss"];
+      pushFlag(argv, "--serial", input2.serial_no);
+      pushFlag(argv, "--reason", input2.reason);
+      pushFlag(argv, "--confirm", input2.confirm);
+      return argv;
+    }
+  }),
+  scriptTool({
+    name: "card_cancel_loss",
+    description: "Use when the student wants to cancel a card loss report that is still pending (申請中). Without confirm it only shows the report; with confirm=true it cancels it. A report the card office already processed cannot be cancelled here. Not yet tested against a real report.",
+    inputSchema: {
+      report_id: exports_external.string().describe("Loss report id from card_get_cards."),
+      confirm: exports_external.boolean().optional().describe("true cancels it. Omit to preview.")
+    },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
+    script: "card.py",
+    requires,
+    envelope,
+    timeoutMs,
+    buildArgs: (input2) => {
+      const argv = ["cancel-loss"];
+      pushFlag(argv, "--id", input2.report_id);
+      pushFlag(argv, "--confirm", input2.confirm);
+      return argv;
+    }
   })
 ];
 
@@ -35788,6 +35902,35 @@ var e3webTools = [
       const argv = ["read-mail"];
       pushPos(argv, input2.message_id);
       pushFlag(argv, "--folder", input2.folder);
+      return argv;
+    }
+  }),
+  scriptTool({
+    name: "e3p_send_mail",
+    description: "Use when the student wants to write an E3 mail (E3 站內信) to teachers or classmates in one course. Without course it lists the courses they can write in. Without confirm it only previews: it matches each recipient by name or user id and shows what would be sent; nothing is sent. With confirm=true it sends the message, which E3 delivers at once and cannot recall. Preview first, show it to the student, then confirm. A real send has not been tested yet.",
+    inputSchema: {
+      course: exports_external.string().regex(/^\d+$/).optional().describe("Course id from the list this tool returns without course."),
+      to: exports_external.array(exports_external.string()).optional().describe("Recipients by name, part of a name, or user id from the preview."),
+      cc: exports_external.array(exports_external.string()).optional().describe("Copy recipients, same form as to."),
+      bcc: exports_external.array(exports_external.string()).optional().describe("Blind copy recipients, same form as to."),
+      subject: exports_external.string().optional().describe("Subject. Required to send."),
+      body: exports_external.string().optional().describe("Plain-text message. Required to send."),
+      confirm: exports_external.boolean().optional().describe("true sends the message. Omit to preview.")
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    script: script3,
+    requires: requires4,
+    envelope: envelope4,
+    timeoutMs: timeoutMs4,
+    buildArgs: (input2) => {
+      const argv = ["send-mail"];
+      pushFlag(argv, "--course", input2.course);
+      pushFlag(argv, "--to", input2.to);
+      pushFlag(argv, "--cc", input2.cc);
+      pushFlag(argv, "--bcc", input2.bcc);
+      pushFlag(argv, "--subject", input2.subject);
+      pushFlag(argv, "--body", input2.body);
+      pushFlag(argv, "--confirm", input2.confirm);
       return argv;
     }
   })

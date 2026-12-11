@@ -9,8 +9,11 @@ The portal relay for `e3alert` signs in to the E3 website itself, so these
 commands need no E3 token. `warnings` reads the early warning system
 (local/midtermwarning), where teachers flag students at risk mid-term.
 `mail` and `read-mail` read E3's own mailbox (local/dcpcmail). Opening an
-unread message marks it read, as the website does. Sending is not built:
-the site's new-message entry point has not been found yet.
+unread message marks it read, as the website does. `send-mail` writes a new
+message: create.php makes a draft for a course, ajax.php sets its recipients,
+compose.php sends it. Without --confirm it makes the draft only to look up the
+recipients, then discards it, so nothing is sent. A real send has not been
+tested, since it would mail other people.
 """
 from __future__ import annotations
 
@@ -23,9 +26,11 @@ if _LIB not in _sys.path:
     _sys.path.insert(0, _LIB)
 
 import html as _html
+import json
 import re
 from typing import Any, Optional
 from urllib.error import URLError
+from urllib.parse import urlencode
 from urllib.request import Request
 
 import typer
@@ -35,7 +40,7 @@ from _envelope import emit, fail  # noqa: E402
 from _html import rows, text  # noqa: E402
 from _nycu_portal import PortalError, relay  # noqa: E402
 
-app = typer.Typer(rich_markup_mode=None, no_args_is_help=True, add_completion=False, help="NYCU E3 web atoms (read-only).")
+app = typer.Typer(rich_markup_mode=None, no_args_is_help=True, add_completion=False, help="NYCU E3 web atoms.")
 console = Console()
 
 WARNINGS = "https://e3p.nycu.edu.tw/local/midtermwarning/"
@@ -193,6 +198,136 @@ def read_mail(
         fail("no such message", why=f"message {message_id} did not open", hint="take the id and folder from e3p_list_mail")
     data = parse_mail(page, message_id)
     emit(data, human=lambda d, _m: console.print(f"{d['subject']}\n{d['from']} {d['date']}\n\n{d['body']}"))
+
+
+MAILBASE = "https://e3p.nycu.edu.tw/local/dcpcmail/"
+ROLES = {"to": 0, "cc": 1, "bcc": 2}
+
+
+def form_value(page: str, name: str) -> Optional[str]:
+    m = re.search(rf'<input[^>]*name="{re.escape(name)}"[^>]*value="([^"]*)"', page) or re.search(rf'<input[^>]*value="([^"]*)"[^>]*name="{re.escape(name)}"', page)
+    return _html.unescape(m.group(1)) if m else None
+
+
+def parse_courses(page: str) -> list[dict[str, str]]:
+    """Courses offered in the new-message form, minus the site-wide entry (id 1)."""
+    sel = re.search(r'(?is)<select[^>]*name="c"[^>]*>(.*?)</select>', page)
+    opts = re.findall(r'(?is)<option value="(\d+)"[^>]*>(.*?)</option>', sel.group(1)) if sel else []
+    return [{"id": v, "name": text(n)} for v, n in opts if v != "1"]
+
+
+def parse_recipients(page: str) -> list[dict[str, str]]:
+    """People in an ajax getrecipients answer: user id and display name."""
+    return [{"id": uid, "name": text(name)} for uid, name in re.findall(
+        r'(?is)data-role-recipient="(\d+)".*?<span class="mail_form_recipient_name">(.*?)</span>', page)]
+
+
+def match_people(people: list[dict[str, str]], wanted: str) -> list[dict[str, str]]:
+    exact = [p for p in people if p["id"] == wanted or p["name"] == wanted]
+    return exact or [p for p in people if wanted.lower() in p["name"].lower()]
+
+
+def _post(opener, url: str, fields: dict) -> tuple[str, str]:
+    req = Request(url, data=urlencode(fields).encode(), headers={"User-Agent": "Mozilla/5.0", "Content-Type": "application/x-www-form-urlencoded"})
+    try:
+        with opener.open(req, timeout=60) as r:
+            return r.geturl(), r.read().decode("utf-8", errors="replace")
+    except URLError as e:
+        fail("E3 did not answer", why=str(e), hint="try again later")
+
+
+class Draft:
+    """A new message draft in one course; discard() removes it unless it was sent."""
+
+    def __init__(self, opener, course: str) -> None:
+        self.opener, self.sent = opener, False
+        page = _fetch(opener, MAILBASE + "create.php")
+        url, self.page = _post(opener, MAILBASE + "create.php", {"sesskey": form_value(page, "sesskey") or "", "_qf__local_dcpcmail_create_form": 1,
+                                                                 "mform_isexpanded_id_general": 1, "c": course, "continue": "continue"})
+        m = re.search(r"compose\.php\?m=(\d+)", url)
+        if not m:
+            fail("E3 did not open a new message", why="no draft after create.php", hint="check the course id with e3p_send_mail's preview")
+        self.id = m.group(1)
+        self.sesskey = form_value(self.page, "sesskey") or ""
+
+    def ajax(self, fields: dict) -> dict:
+        _u, body = _post(self.opener, MAILBASE + "ajax.php", {"msgs": self.id, "sesskey": self.sesskey, "groupid": 0, "roleid": 0, **fields})
+        try:
+            return json.loads(body)
+        except ValueError:
+            fail("E3 gave an unexpected answer", why="ajax.php did not return JSON", hint="try again later")
+
+    def people(self, search: str = "") -> list[dict[str, str]]:
+        return parse_recipients(self.ajax({"search": search, "action": "getrecipients"}).get("html") or "")
+
+    def set_recipients(self, picked: list[tuple[str, int]]) -> dict:
+        return self.ajax({"search": "", "action": "updaterecipients", "recipients": ",".join(u for u, _ in picked), "roleids": ",".join(str(r) for _, r in picked)})
+
+    def send(self, subject: str, body: str) -> str:
+        page = _fetch(self.opener, MAILBASE + f"compose.php?m={self.id}")
+        fields = {"m": self.id, "sesskey": form_value(page, "sesskey") or self.sesskey, "_qf__mail_compose_form": 1, "mform_isexpanded_id_general": 1,
+                  "subject": subject, "content[text]": _html.escape(body).replace("\n", "<br>"), "content[format]": 1,
+                  "content[itemid]": form_value(page, "content[itemid]") or "", "attachments": form_value(page, "attachments") or "", "send": "send"}
+        url, _ = _post(self.opener, MAILBASE + "compose.php", fields)
+        self.sent = "compose.php" not in url
+        return url
+
+    def discard(self) -> None:
+        if self.sent:
+            return
+        page = _fetch(self.opener, MAILBASE + f"compose.php?m={self.id}")
+        _post(self.opener, MAILBASE + "compose.php", {"m": self.id, "sesskey": form_value(page, "sesskey") or self.sesskey, "_qf__mail_compose_form": 1,
+                                                      "mform_isexpanded_id_general": 1, "discard": "discard"})
+
+
+@app.command("send-mail", help="Write an E3 message to people in one course. Previews unless --confirm.")
+def send_mail(
+    course: Optional[str] = typer.Option(None, "--course", help="Course id; omit to list the courses you can write in."),
+    to: list[str] = typer.Option([], "--to", help="A recipient's name (or part of it) or user id, repeatable."),
+    cc: list[str] = typer.Option([], "--cc", help="Copy, repeatable."),
+    bcc: list[str] = typer.Option([], "--bcc", help="Blind copy, repeatable."),
+    subject: str = typer.Option("", "--subject", help="Subject. Required to send."),
+    body: str = typer.Option("", "--body", help="Plain-text message. Required to send."),
+    confirm: bool = typer.Option(False, "--confirm", help="Send it."),
+) -> None:
+    opener = _mail_session()
+    courses = parse_courses(_fetch(opener, MAILBASE + "create.php"))
+    if not course:
+        emit({"sent": False, "courses": courses, "next": "pass course with an id from this list"}, {"count": len(courses), "confirm": False})
+        return
+    hit = [c for c in courses if c["id"] == course]
+    if not hit:
+        fail("no such course", why=f"course {course!r} is not one you can write in", hint="call without course to list them")
+    draft = Draft(opener, course)
+    try:
+        picked: list[tuple[str, int]] = []
+        resolved: dict[str, list[dict[str, str]]] = {"to": [], "cc": [], "bcc": []}
+        problems: list[str] = []
+        everyone = draft.people()
+        for role, names in (("to", to), ("cc", cc), ("bcc", bcc)):
+            for name in names:
+                m = match_people(everyone, name.strip())
+                if len(m) != 1:
+                    problems.append(f"{role} {name!r} matches {len(m)} people" + (": " + ", ".join(p["name"] for p in m[:5]) if m else ""))
+                    continue
+                if any(u == m[0]["id"] for u, _ in picked):
+                    problems.append(f"{m[0]['name']} is listed twice")
+                    continue
+                resolved[role].append(m[0])
+                picked.append((m[0]["id"], ROLES[role]))
+        blocked = problems + [msg for msg, bad in (("no recipient", not picked), ("subject is empty", not subject.strip()), ("body is empty", not body.strip())) if bad]
+        data: dict[str, Any] = {"sent": False, "course": hit[0]["name"], "recipients": resolved, "subject": subject.strip(), "body": body.strip(), "blocked": blocked}
+        if not confirm or blocked:
+            data["next"] = ("fix: " + "; ".join(blocked)) if blocked else "call again with confirm=true to send it; E3 delivers it at once and it cannot be recalled"
+            emit(data, {"confirm": False})
+            return
+        draft.set_recipients(picked)
+        draft.send(subject.strip(), body.strip())
+        if not draft.sent:
+            fail("E3 did not send the message", why="compose.php stayed on the form", hint="check e3p_list_mail folder=drafts and send it on the website")
+        emit({**data, "sent": True, "blocked": []}, {"confirm": True})
+    finally:
+        draft.discard()
 
 
 if __name__ == "__main__":

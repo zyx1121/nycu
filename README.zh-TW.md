@@ -21,7 +21,7 @@ $ timetable_list_semesters
 {"data": ["1152", "1151", "114X", "1142", "1141", ...], "metadata": {"count": 83}}
 ```
 
-陽明交大的學生要在 E3、課表、入口網站和好幾個校內系統之間切換。這個 MCP server 給 Claude、Codex、VS Code 和 Cursor 72 個工具，密碼和 TOTP 金鑰不會離開你的電腦。
+陽明交大的學生要在 E3、課表、入口網站和好幾個校內系統之間切換。這個 MCP server 給 Claude、Codex、VS Code 和 Cursor 79 個工具，密碼和 TOTP 金鑰不會離開你的電腦。
 
 ## 功能
 
@@ -30,11 +30,12 @@ $ timetable_list_semesters
 - **讀註冊組**：各學期平均與排名、各科成績、在學證明(3 個工具)。
 - **處理選課**：已選課程、志願、停修和時程，加上預排、加選、退選、停修、取消停修和期末課程問卷，都先預覽(14 個工具)。
 - **處理請假**：列假單、看每一關簽核、申請請假、撤回待簽核的假單，送出前先預覽(4 個工具)。
-- **讀 E3 預警與站內信**：期中預警，和老師發通知用的 E3 站內信(3 個工具)。
+- **讀 E3 預警、收寄站內信**：期中預警、老師發通知用的 E3 站內信，預覽後寫信(4 個工具)。
 - **查圖書館**：書、論文和文章的館藏與狀態，不用登入；加上你的借閱、預約和罰款(2 個工具)。
 - **送校務建言**：列出你的建言和處理紀錄，預覽後送出新建言(4 個工具)。
 - **查論文提交**：9 個步驟的進度、退件紀錄和檔案紀錄(1 個工具)。
-- **找空教室**：各校區的教室群組、某時段的空教室和你的借用紀錄(3 個工具)。
+- **借教室**：各校區的教室群組、某時段的空教室、借用事由、你的借用紀錄，預覽後借用或取消(6 個工具)。
+- **處理學生證**：你的卡片與掛失紀錄，預覽後掛失或取消申請中的掛失(3 個工具)。
 - **讀學務資料**：操行成績與獎懲、助學金申請時程與申請紀錄、畢業門檻和數位學生證(4 個工具)。
 - **查領信**：文書組待領的掛號信和包裹(1 個工具)。
 - **拿學雜費文件**：繳費單、繳費說明和繳費證明(2 個工具)。
@@ -120,11 +121,12 @@ Install the NYCU MCP server (npm package @zyx1121/nycu) on your VM and use it fo
 | 選課 | `cos_get_status`、`cos_list_courses`、`cos_list_wishes`、`cos_list_withdrawals`、`cos_list_planned`、`cos_plan_course`、`cos_unplan_course`、`cos_add_course`、`cos_drop_course`、`cos_withdraw_course`、`cos_cancel_withdrawal` | init |
 | 請假 | `leave_list_forms`、`leave_get_form`、`leave_apply`、`leave_withdraw` | init，加上校內網路或 VPN |
 | E3 預警 | `e3p_list_warnings` | init |
-| E3 站內信 | `e3p_list_mail`, `e3p_get_mail` | init |
+| E3 站內信 | `e3p_list_mail`, `e3p_get_mail`, `e3p_send_mail` | init |
 | 圖書館 | `library_search`, `library_get_account` | 搜尋不用，借閱要 init |
 | 校務建言 | `policyhub_list_suggestions`, `policyhub_get_suggestion`, `policyhub_list_announcements`, `policyhub_submit_suggestion` | init |
 | 論文提交 | `thesis_get_status` | init |
-| 教室借用 | `classroom_list_campuses`, `classroom_find_free`, `classroom_list_bookings` | init |
+| 教室借用 | `classroom_list_campuses`, `classroom_find_free`, `classroom_list_reasons`, `classroom_list_bookings`, `classroom_book`, `classroom_cancel_booking` | init |
+| 學生證 | `card_get_cards`, `card_report_loss`, `card_cancel_loss` | init |
 | 學務 | `saoffice_get_conduct`, `saoffice_list_aid`, `eportfolio_get_portfolio`, `dsid_get_card` | init |
 | 領信 | `mail_list_pending` | init |
 | 學雜費 | `tuition_list_bills`、`tuition_download` | init，加上校內網路或 VPN |
@@ -137,10 +139,13 @@ Install the NYCU MCP server (npm package @zyx1121/nycu) on your VM and use it fo
 - **簽到會寫入真實紀錄**：`parttime_sign_in` 和 `parttime_sign_out` 需要 `confirm=true`。先用 `dry_run` 試。
 - **簽到只測到確認頁**：簽到簽退流程測到確認頁為止，沒有實際送出過。
 - **在學證明是圖檔**：註冊組免費發 JPEG。`regist_get_certificate` 照原樣存，`format=pdf` 會包成 PDF。
-- **校務寫入先預覽**：請假、選課、問卷和建言的寫入工具，沒有 `confirm=true` 只回預覽。
+- **校務寫入先預覽**：請假、選課、問卷、建言、站內信、借教室和掛失的寫入工具，沒有 `confirm=true` 只回預覽。
 - **選課寫入部分實測**：預排加入與移除真的跑過(只有自己看得到的草稿)。加選、退選、停修和取消停修只測到預覽，因為選課還沒開放。
 - **請假寫入沒有真送過**：申請預覽在真實系統測過；最後送出和 `leave_withdraw` 還沒真的送過。
 - **問卷與建言的送出還沒實測**：`cos_answer_survey` 和 `policyhub_submit_suggestion` 只測到預覽。
+- **寄信、借教室、掛失還沒真送過**：`e3p_send_mail`、`classroom_book`、`classroom_cancel_booking`、`card_report_loss`、`card_cancel_loss` 在真實系統只測到預覽。
+- **寫信預覽會開草稿**：查收件人要先開草稿，查完就丟棄。
+- **圖書館續借還沒做**：還沒從真實借閱擷取到續借請求。
 - **讀 E3 站內信會標成已讀**：`e3p_get_mail` 和網頁一樣打開信件。
 - **領信用姓名查**：`mail_list_pending` 用姓名搜尋，同名同學的信也會出現。
 - **E3 用別的帳密**：E3 不收入口網站密碼時，執行 `npx -y @zyx1121/nycu login e3`。
