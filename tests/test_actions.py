@@ -12,8 +12,10 @@ that nothing reaches the submit endpoints without confirm.
 from __future__ import annotations
 
 import contextlib
+import http.client
 import datetime as dt
 import importlib.util
+from urllib.error import URLError
 import io
 import json
 import sys
@@ -151,6 +153,55 @@ check("leave apply: a course whose teacher does not sign fails", code == 1 and n
 fake.calls.clear()
 out, code = run(leave.apply, **args, confirm=True)
 check("leave apply: confirm posts submit.php once", sum("submit.php" in u for _, u in fake.calls) == 1)
+
+
+class FlakyOpener(FakeOpener):
+    """Records every request and raises on the nth request whose URL contains fail_on."""
+
+    def __init__(self, routes, fail_on, exc, nth=1, on_read=False):
+        super().__init__(routes)
+        self.fail_on, self.exc, self.nth, self.on_read, self.seen = fail_on, exc, nth, on_read, 0
+
+    def open(self, req, timeout=None):
+        resp = super().open(req, timeout)
+        if self.fail_on in (req.full_url if hasattr(req, "full_url") else str(req)):
+            self.seen += 1
+            if self.seen == self.nth:
+                if not self.on_read:
+                    raise self.exc
+                exc = self.exc
+
+                def broken_read(*_a):
+                    raise exc
+                resp.read = broken_read
+        return resp
+
+
+good = fake
+
+
+def flaky_apply(fail_on, exc, nth=1, on_read=False):
+    opener = FlakyOpener(good.routes, fail_on, exc, nth, on_read)
+    leave.relay = lambda _direct: (opener, "", "")
+    out, code = run(leave.apply, **args, confirm=True)
+    return out, code, sum("submit.php" in u for _, u in opener.calls)
+
+
+def unknown(out, code):
+    return code == 1 and "may or may not" in json.dumps(out) and "leave_list_forms" in json.dumps(out)
+
+
+out, code, posts = flaky_apply("submit.php", TimeoutError("timed out"))
+check("leave apply: a timeout on submit.php reports an unknown outcome", unknown(out, code) and posts == 1)
+out, code, posts = flaky_apply("submit.php", http.client.IncompleteRead(b"partial"), on_read=True)
+check("leave apply: IncompleteRead on the submit reply reports an unknown outcome", unknown(out, code) and posts == 1)
+out, code, posts = flaky_apply("form_list.php", URLError("down"), nth=2)
+check("leave apply: the list fetch after the POST failing reports an unknown outcome", unknown(out, code) and posts == 1)
+out, code, posts = flaky_apply("form_list.php", http.client.BadStatusLine("x"), nth=2)
+check("leave apply: an HTTPException on the list after the POST reports an unknown outcome", unknown(out, code) and posts == 1)
+out, code, posts = flaky_apply("form_list.php", URLError("down"))
+check("leave apply: offline before the POST says to retry and never posts", code == 1 and "did not answer" in json.dumps(out) and posts == 0)
+leave.relay = lambda _direct: (good, "", "")
 
 fake.calls.clear()
 out, code = run(leave.withdraw, form_id="20260101009", confirm=False)
