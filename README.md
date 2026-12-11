@@ -19,7 +19,7 @@ $ timetable_list_semesters
 {"data": ["1152", "1151", "114X", "1142", "1141", ...], "metadata": {"count": 83}}
 ```
 
-NYCU (陽明交大) students juggle E3, the course timetable, the portal and several campus systems. This MCP server gives Claude, Codex, VS Code and Cursor 39 tools for them, and your password and TOTP secret never leave your machine.
+NYCU (陽明交大) students juggle E3, the course timetable, the portal and several campus systems. This MCP server gives Claude, Codex, VS Code and Cursor 46 tools for them, and your password and TOTP secret never leave your machine.
 
 ## Features
 
@@ -27,7 +27,10 @@ NYCU (陽明交大) students juggle E3, the course timetable, the portal and sev
 - **Searches the public timetable**: courses, class times, seats left and syllabi, with no login (5 tools).
 - **Reads the registrar**: semester GPA and rank, course grades, and the enrollment certificate (3 tools).
 - **Reads course selection**: enrolled courses with seat counts, wish lists, withdrawals and the selection windows (4 tools).
-- **Lists class leave forms**: pending, approved and rejected leave (1 tool).
+- **Handles class leave**: lists forms, checks each sign-off step, applies for leave and withdraws a pending form, with a preview before anything is sent (4 tools).
+- **Reads E3 early warnings**: mid-term warnings teachers raised (1 tool).
+- **Checks the mail room**: registered letters and parcels waiting for you (1 tool).
+- **Gets tuition documents**: bills, payment notes and payment receipts (2 tools).
 - **Searches the phone directory**: units and staff with their extensions, with no login (1 tool).
 - **Uses the portal session**: identity, systems and events through NYCU single sign-on (5 tools).
 - **Signs part-time attendance**: status, sign-in and sign-out, with `confirm` and `dry_run` (3 tools, macOS), plus an [opt-in schedule](docs/parttime-schedule.md).
@@ -108,7 +111,10 @@ Install the NYCU MCP server (npm package @zyx1121/nycu) on your VM and use it fo
 | Timetable | `timetable_list_semesters`, `timetable_search_courses`, `timetable_lookup_courses`, `timetable_get_syllabus`, `timetable_get_periods` | nothing |
 | Registrar | `regist_list_semesters`, `regist_list_grades`, `regist_get_certificate` | init |
 | Course selection | `cos_get_status`, `cos_list_courses`, `cos_list_wishes`, `cos_list_withdrawals` | init |
-| Class leave | `leave_list_forms` | init and the campus network or VPN |
+| Class leave | `leave_list_forms`, `leave_get_form`, `leave_apply`, `leave_withdraw` | init and the campus network or VPN |
+| E3 warnings | `e3p_list_warnings` | init |
+| Mail room | `mail_list_pending` | init |
+| Tuition | `tuition_list_bills`, `tuition_download` | init and the campus network or VPN |
 | Phone directory | `phonebook_search` | nothing |
 | Portal | `nycu_setup`, `nycu_whoami`, `nycu_list_systems`, `nycu_list_events`, `nycu_logout` | init and Chromium |
 | Payments | `nycu_list_payments` | init |
@@ -119,6 +125,9 @@ Install the NYCU MCP server (npm package @zyx1121/nycu) on your VM and use it fo
 - **Attendance is tested without submitting**: the sign-in and sign-out flow is checked up to the confirmation page, not with a real record.
 - **The enrollment certificate is an image**: the registrar issues a free JPEG. `regist_get_certificate` saves it as is, or wraps it in a PDF with `format=pdf`.
 - **Course selection is read-only**: no tool adds, drops or withdraws a course.
+- **Campus writes preview first**: `leave_apply` and `leave_withdraw` only return a preview until you pass `confirm=true`.
+- **Leave writes are tested without sending**: the apply preview runs against the real system; the final submit and `leave_withdraw` have not been sent for real yet.
+- **Mail search uses your name**: `mail_list_pending` searches the mail room by name, so a namesake's letters can appear.
 - **Other E3 credentials**: when E3 rejects your portal password, run `npx -y @zyx1121/nycu login e3`.
 
 ## Configuration
@@ -150,7 +159,7 @@ The Node server registers the tools for the platform at startup, without logging
 
 - Attendance needs the campus network, so its tools register on macOS only.
 - Outside Taiwan, some systems do not answer. From a US cloud host, E3, class leave, the phone directory, salaryweb and attendance timed out, and the registrar answered 403. The portal, timetable, course selection and payments answered. From a Taiwan home connection, all answered.
-- The class leave system only answers campus addresses. Off campus, connect to the NYCU VPN first.
+- The class leave and tuition systems only answer campus addresses. Off campus, connect to the NYCU VPN first.
 - The portal's own events service sometimes answers with an empty body after about 20 seconds. `nycu_list_events` then fails with a clear error.
 - The payment system sometimes stalls or answers 500. `nycu_list_payments` tries 3 times, so a call can take about a minute.
 - `nycu_list_salary` signs in once per call and never retries a rejected sign-in. A 3 year range takes about 45 seconds.
@@ -163,7 +172,7 @@ Issues and pull requests are welcome, including support for more NYCU systems. R
 
 Facts for coding agents and LLM tools. The rules for changing the code are in [AGENTS.md](AGENTS.md).
 
-- **Summary**: MCP server with 39 tools for NYCU E3, the public timetable, the portal, the registrar, course selection, class leave, the phone directory, part-time attendance, university payments and the salary system.
+- **Summary**: MCP server with 46 tools for NYCU E3, the public timetable, the portal, the registrar, course selection, class leave, E3 early warnings, the mail room, tuition, the phone directory, part-time attendance, university payments and the salary system.
 - **Type**: mcp
 - **Interfaces**: MCP `nycu` (stdio, `npx -y @zyx1121/nycu`); CLI `nycu init`, `nycu login e3`, `nycu reset`, `nycu parttime`
 - **Install**: `claude mcp add --scope user --transport stdio nycu -- npx -y @zyx1121/nycu`
@@ -171,7 +180,7 @@ Facts for coding agents and LLM tools. The rules for changing the code are in [A
 - **Verify**: call `timetable_list_semesters`, which needs no login
 - **Config**: `NYCU_PORTAL_CONFIG`, `NYCU_E3P_CONFIG`, `NYCU_E3P_TOKEN`, `NYCU_E3P_USERID`, `NYCU_E3P_BASE`, `NYCU_E3P_SERVICE`, `NYCU_CREDENTIAL_STORE`
 - **Secrets**: student ID, password and TOTP secret in the OS credential store (service `nycu`) or `~/.config/nycu/credentials.json`; tokens in `~/.config/nycu/`. Never ask a user for them in chat.
-- **Limits**: attendance writes are real and need `confirm=true`. Attendance tools are macOS only.
+- **Limits**: attendance writes are real and need `confirm=true`. Leave writes preview until `confirm=true`. Attendance tools are macOS only.
 
 ## Development
 

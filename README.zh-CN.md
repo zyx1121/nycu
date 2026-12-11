@@ -21,7 +21,7 @@ $ timetable_list_semesters
 {"data": ["1152", "1151", "114X", "1142", "1141", ...], "metadata": {"count": 83}}
 ```
 
-阳明交大的学生要在 E3、课表、门户网站和好几个校内系统之间切换。这个 MCP server 给 Claude、Codex、VS Code 和 Cursor 39 个工具，密码和 TOTP 密钥不会离开你的电脑。
+阳明交大的学生要在 E3、课表、门户网站和好几个校内系统之间切换。这个 MCP server 给 Claude、Codex、VS Code 和 Cursor 46 个工具，密码和 TOTP 密钥不会离开你的电脑。
 
 ## 功能
 
@@ -29,7 +29,10 @@ $ timetable_list_semesters
 - **查公开课表**：课程、上课时间、剩余名额和课纲，不用登录(5 个工具)。
 - **读注册组**：各学期平均与排名、各科成绩、在学证明(3 个工具)。
 - **读选课系统**：已选课程与名额、志愿、停修和选课时程(4 个工具)。
-- **查请假单**：待审、核准和退回的请假单(1 个工具)。
+- **处理请假**：列假单、看每一关签核、申请请假、撤回待签核的假单，送出前先预览(4 个工具)。
+- **读 E3 预警**：老师在期中送出的预警(1 个工具)。
+- **查领信**：文书组待领的挂号信和包裹(1 个工具)。
+- **拿学杂费文件**：缴费单、缴费说明和缴费证明(2 个工具)。
 - **查校内电话簿**：单位和人员的分机，不用登录(1 个工具)。
 - **使用门户网站登录**：通过阳明交大单一登录查身分、系统和活动(5 个工具)。
 - **兼任签到**：状态、签到和签退，有 `confirm` 和 `dry_run`(3 个工具，macOS)，另有[自选的调度范例](docs/parttime-schedule.md)。
@@ -110,7 +113,10 @@ Install the NYCU MCP server (npm package @zyx1121/nycu) on your VM and use it fo
 | 课表 | `timetable_list_semesters`、`timetable_search_courses`、`timetable_lookup_courses`、`timetable_get_syllabus`、`timetable_get_periods` | 不需要 |
 | 注册组 | `regist_list_semesters`、`regist_list_grades`、`regist_get_certificate` | init |
 | 选课 | `cos_get_status`、`cos_list_courses`、`cos_list_wishes`、`cos_list_withdrawals` | init |
-| 请假 | `leave_list_forms` | init，加上校内网络或 VPN |
+| 请假 | `leave_list_forms`、`leave_get_form`、`leave_apply`、`leave_withdraw` | init，加上校内网络或 VPN |
+| E3 预警 | `e3p_list_warnings` | init |
+| 领信 | `mail_list_pending` | init |
+| 学杂费 | `tuition_list_bills`、`tuition_download` | init，加上校内网络或 VPN |
 | 电话簿 | `phonebook_search` | 不需要 |
 | 门户网站 | `nycu_setup`、`nycu_whoami`、`nycu_list_systems`、`nycu_list_events`、`nycu_logout` | init 和 Chromium |
 | 出纳 | `nycu_list_payments` | init |
@@ -121,6 +127,9 @@ Install the NYCU MCP server (npm package @zyx1121/nycu) on your VM and use it fo
 - **签到只测到确认页**：签到签退流程测到确认页为止，没有实际送出过。
 - **在学证明是图档**：注册组免费发 JPEG。`regist_get_certificate` 照原样存，`format=pdf` 会包成 PDF。
 - **选课只读**：没有任何工具会加选、退选或停修。
+- **校务写入先预览**：`leave_apply` 和 `leave_withdraw` 没有 `confirm=true` 只回预览。
+- **请假写入没有真送过**：申请预览在真实系统测过；最后送出和 `leave_withdraw` 还没真的送过。
+- **领信用姓名查**：`mail_list_pending` 用姓名搜索，同名同学的信也会出现。
 - **E3 用别的账号密码**：E3 不收门户网站密码时，运行 `npx -y @zyx1121/nycu login e3`。
 
 ## 设置
@@ -152,7 +161,7 @@ Node server 启动时依平台注册工具，不会登录。每次调用都通�
 
 - 签到要校内网络，所以只在 macOS 注册。
 - 在台湾以外，部分系统连不到。从美国的云端主机测，E3、请假系统、分机查找、薪资系统和签到都超时，注册组回 403；门户网站、课程时间表、选课和缴费查找有回应。从台湾家用网络测，全部有回应。
-- 请假系统只接受校内地址。在校外要先连学校 VPN。
+- 请假和学杂费系统只接受校内地址。在校外要先连学校 VPN。
 - 门户网站自己的活动服务有时等约 20 秒后回空白。这时 `nycu_list_events` 会回清楚的错误。
 - 出纳系统有时卡住或回 500。`nycu_list_payments` 最多试 3 次，一次调用可能要 1 分钟。
 - `nycu_list_salary` 每次调用只登录一次，被拒绝不重试。查 3 年约 45 秒。
