@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.11.0](https://github.com/zyx1121/nycu/compare/v0.10.0...v0.11.0) (2026-12-11)
+
+
+### Features
+
+* add iso 8601 times next to e3 unix timestamps ([#29](https://github.com/zyx1121/nycu/issues/29)) ([580d48a](https://github.com/zyx1121/nycu/commit/580d48a9d512ab4af0b9e704ea538d8d26f2ea04))
+* apply for and withdraw leave, read mail room, tuition and E3 warnings ([#30](https://github.com/zyx1121/nycu/issues/30)) ([e6a0843](https://github.com/zyx1121/nycu/commit/e6a0843ad06450fa83e6e888d9a01e81ecc35a8a))
+* e3p_list_assignments upcoming filter and readable intro ([#27](https://github.com/zyx1121/nycu/issues/27)) ([6c573d7](https://github.com/zyx1121/nycu/commit/6c573d75a53691caeda2e9304b3c0f8074a4736b))
+
 ## [0.10.0](https://github.com/zyx1121/nycu/compare/v0.9.0...v0.10.0) (2026-12-10)
 
 
