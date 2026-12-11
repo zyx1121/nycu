@@ -12,7 +12,7 @@ const INSTRUCTIONS = [
   "Timetable tools need no login.",
   "If a tool reports missing credentials or 'not logged in', tell the user to run `npx -y @zyx1121/nycu init` in their own terminal. It asks for the student ID, password and TOTP secret there and stores them on their machine.",
   "Never ask the user to type a password or TOTP secret into the chat, and never pass one to a tool.",
-  "Tools that write (attendance, logout) need confirm=true; run attendance with dry_run=true first. Campus write tools (leave_apply, leave_withdraw) return a preview without confirm=true: show it to the user, then call again with confirm=true only after they agree.",
+  "Tools that write (attendance, logout) need confirm=true; run attendance with dry_run=true first. Campus write tools (leave, course selection, course surveys, suggestions) return a preview without confirm=true: show it to the user, then call again with confirm=true only after they agree.",
 ].join(" ");
 
 const HELP = `Usage: npx -y @zyx1121/nycu [command]
