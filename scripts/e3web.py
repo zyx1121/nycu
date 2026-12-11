@@ -30,7 +30,7 @@ import json
 import re
 from typing import Any, Optional
 from urllib.error import URLError
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 from urllib.request import Request
 
 import typer
@@ -240,7 +240,7 @@ class Draft:
     """A new message draft in one course; discard() removes it unless it was sent."""
 
     def __init__(self, opener, course: str) -> None:
-        self.opener, self.sent = opener, False
+        self.opener, self.sent, self.unverified = opener, False, False
         page = _fetch(opener, MAILBASE + "create.php")
         url, self.page = _post(opener, MAILBASE + "create.php", {"sesskey": form_value(page, "sesskey") or "", "_qf__local_dcpcmail_create_form": 1,
                                                                  "mform_isexpanded_id_general": 1, "c": course, "continue": "continue"})
@@ -269,11 +269,15 @@ class Draft:
                   "subject": subject, "content[text]": _html.escape(body).replace("\n", "<br>"), "content[format]": 1,
                   "content[itemid]": form_value(page, "content[itemid]") or "", "attachments": form_value(page, "attachments") or "", "send": "send"}
         url, _ = _post(self.opener, MAILBASE + "compose.php", fields)
-        self.sent = "compose.php" not in url
+        path = urlsplit(url).path
+        # Only the redirect to the mailbox list (view.php) is a known success. Staying on
+        # compose.php is a plain failure; any other page (login, error) leaves the outcome unknown.
+        self.sent = url.startswith(MAILBASE) and path.endswith("/view.php")
+        self.unverified = not self.sent and not path.endswith("/compose.php")
         return url
 
     def discard(self) -> None:
-        if self.sent:
+        if self.sent or self.unverified:
             return
         page = _fetch(self.opener, MAILBASE + f"compose.php?m={self.id}")
         _post(self.opener, MAILBASE + "compose.php", {"m": self.id, "sesskey": form_value(page, "sesskey") or self.sesskey, "_qf__mail_compose_form": 1,
@@ -323,6 +327,9 @@ def send_mail(
             return
         draft.set_recipients(picked)
         draft.send(subject.strip(), body.strip())
+        if draft.unverified:
+            fail("E3 may not have sent the message", why=f"after sending, E3 showed an unexpected page (not the mailbox); draft id {draft.id}",
+                 hint="check e3p_list_mail folder=sent and folder=drafts before sending again")
         if not draft.sent:
             fail("E3 did not send the message", why="compose.php stayed on the form", hint="check e3p_list_mail folder=drafts and send it on the website")
         emit({**data, "sent": True, "blocked": []}, {"confirm": True})

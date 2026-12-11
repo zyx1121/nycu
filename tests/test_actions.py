@@ -418,7 +418,7 @@ class E3Fake(FakeOpener):
         if method == "POST" and url.endswith("create.php"):
             return FakeResponse(COMPOSE.encode(), "https://e3p.nycu.edu.tw/local/dcpcmail/compose.php?m=9")
         if method == "POST" and url.endswith("compose.php"):
-            return FakeResponse(b"", "https://e3p.nycu.edu.tw/local/dcpcmail/view.php?t=inbox")
+            return FakeResponse(b"", getattr(self, "after_send", "https://e3p.nycu.edu.tw/local/dcpcmail/view.php?t=inbox"))
         return super().open(req, timeout)
 
 
@@ -445,6 +445,14 @@ out, code = run(e3web.send_mail, **{**margs, "bcc": ["12"]}, confirm=True)
 upd = [u for m, u in e3_fake.calls if "ajax.php" in u and "updaterecipients" in u]
 check("e3 mail: confirm sets roles, sends once, keeps the message", out["data"]["sent"] is True and len(SENDS()) == 1 and not DISCARDS()
       and upd and "recipients=11%2C12" in upd[0] and "roleids=0%2C2" in upd[0])
+for label, landing in (("login page", "https://e3p.nycu.edu.tw/login/index.php"), ("form again", "https://e3p.nycu.edu.tw/local/dcpcmail/compose.php?m=9")):
+    e3_fake.calls.clear()
+    e3_fake.after_send = landing
+    out, code = run(e3web.send_mail, **{**margs, "bcc": ["12"]}, confirm=True)
+    check(f"e3 mail: {label} after send is not reported as sent", code != 0 and out.get("ok") is not True and len(SENDS()) == 1)
+    if "login" in label:
+        check("e3 mail: unverified send names the draft and keeps it", "draft id 9" in json.dumps(out) and not DISCARDS())
+e3_fake.after_send = "https://e3p.nycu.edu.tw/local/dcpcmail/view.php?t=inbox"
 
 print(f"\n{total - len(failures)}/{total} passed")
 sys.exit(1 if failures else 0)
