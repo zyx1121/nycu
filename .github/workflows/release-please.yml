@@ -65,16 +65,23 @@ jobs:
           registry-url: 'https://registry.npmjs.org'
 
       # Rerunning this job after a partial failure must not fail on a version
-      # that is already on npm.
+      # that is already on npm. Sigstore's transparency log sometimes answers
+      # 500 while npm signs provenance; that happens before the upload, so the
+      # step tries again, checking npm first in case an earlier try landed.
       - name: Publish to npm
         env:
           VERSION: ${{ needs.release-please.outputs.version }}
         run: |
-          if npm view "@zyx1121/nycu@$VERSION" version >/dev/null 2>&1; then
-            echo "@zyx1121/nycu@$VERSION is already on npm"
-          else
-            npm publish --provenance --access public
-          fi
+          for wait in 0 60 180 300; do
+            sleep "$wait"
+            if npm view "@zyx1121/nycu@$VERSION" version >/dev/null 2>&1; then
+              echo "@zyx1121/nycu@$VERSION is on npm"
+              exit 0
+            fi
+            npm publish --provenance --access public && exit 0
+            echo "npm publish failed; trying again" >&2
+          done
+          exit 1
 
       # npm takes a few minutes to show a new version, and the MCP registry
       # rejects a server whose npm version it cannot see yet.
