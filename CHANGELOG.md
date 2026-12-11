@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.0](https://github.com/zyx1121/nycu/compare/v0.13.1...v0.14.0) (2026-12-11)
+
+
+### Features
+
+* e3 mail send, classroom booking and student card loss report ([#38](https://github.com/zyx1121/nycu/issues/38)) ([9fe7c50](https://github.com/zyx1121/nycu/commit/9fe7c5093f27cbe0afab249deff37c9b835065ec))
+
 ## [0.13.1](https://github.com/zyx1121/nycu/compare/v0.13.0...v0.13.1) (2026-12-11)
 
 
