@@ -74,6 +74,21 @@ truncated = jpeg.getvalue()[:-2]  # the registrar's JPEG has no end marker
 pdf = regist.to_pdf(truncated)
 check("regist: pdf wrap of truncated jpeg", pdf[:4] == b"%PDF")
 
+import tempfile  # noqa: E402
+
+with tempfile.TemporaryDirectory() as tmp:
+    d = Path(tmp)
+    first = regist._write_new(regist._target(d, "jpg"), b"one")
+    second = regist._write_new(regist._target(d, "jpg"), b"two")
+    check("regist: a second certificate the same day gets a new name", first != second and second.name.endswith(" (1).jpg") and first.read_bytes() == b"one")
+    check("regist: the certificate is the owner's only", (first.stat().st_mode & 0o777) == 0o600)
+    (d / "thesis.jpg").write_bytes(b"keep")
+    kept = regist._write_new(regist._target(d / "thesis.jpg", "jpg"), b"new")
+    check("regist: an existing file is never replaced", (d / "thesis.jpg").read_bytes() == b"keep" and kept.name == "thesis (1).jpg")
+    check("regist: the caller's name is kept", regist._target(d / "cert.jpeg", "jpg").name == "cert.jpeg" and regist._target(d / "cert", "pdf").name == "cert.pdf")
+    check("regist: a mismatched name is caught before any request", regist._named_suffix(d / "thesis.pdf") == ".pdf" and ".pdf" not in regist._SUFFIXES["jpg"])
+    check("regist: a directory has no named suffix", regist._named_suffix(d) == "" and regist._named_suffix(None) == "")
+
 # ── cos ──
 COURSES = [{"acy": "115", "sem": "1", "cos_id": "500001", "cos_cname": "範例課程", "cos_ename": "Sample Course", "cos_credit": "3", "cos_hours": "3",
             "lecturers": "Teacher One,Teacher Two", "cos_time": "M56R7-EC115", "num_limit": "60", "registered_num": "45", "reserved_num": "0",

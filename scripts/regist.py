@@ -26,6 +26,7 @@ if _LIB not in _sys.path:
     _sys.path.insert(0, _LIB)
 
 import datetime as _dt
+import os
 import re
 from typing import Any, Optional
 from urllib.parse import urlencode, urljoin
@@ -154,11 +155,14 @@ def grades(semester: Optional[str] = typer.Option(None, "--semester", help="Seme
 
 @app.command(help="Save the enrollment certificate (在學證明) the registrar prints, as JPEG or PDF.")
 def certificate(
-    out: Optional[_Path] = typer.Option(None, "--out", help="File or directory. Default: ~/Downloads, else the current directory."),
+    out: Optional[_Path] = typer.Option(None, "--out", help="File or directory. Default: ~/Downloads, else the current directory. Never overwrites."),
     fmt: str = typer.Option("jpg", "--format", help="jpg (as issued) or pdf (the same image in a PDF)."),
 ) -> None:
     if fmt not in ("jpg", "pdf"):
         fail("invalid format", why=f"got {fmt!r}", hint="use jpg or pdf")
+    suffix = _named_suffix(out)
+    if suffix and suffix not in _SUFFIXES[fmt]:
+        fail("the file name does not match the format", why=f"{suffix} with format {fmt}", hint=f"name the file {_SUFFIXES[fmt][0]}, or pass the format that matches {suffix}")
     opener, url = _session()
     page_url, body, _ = _get(opener, urljoin(url, CERTIFICATE))
     page = body.decode("utf-8", errors="replace")
@@ -174,9 +178,7 @@ def certificate(
     if fmt == "pdf" and kind != "pdf":
         image = to_pdf(image)
         kind = "pdf"
-    target = _target(out, kind)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_bytes(image)
+    target = _write_new(_target(out, kind), image)
     emit({"path": str(target), "format": kind, "size": len(image)}, human=lambda d, _m: console.print(f"[green]✓[/] {d['path']} ({d['format']}, {d['size']:,}b)"))
 
 
@@ -192,15 +194,43 @@ def to_pdf(image: bytes) -> bytes:
     return buffer.getvalue()
 
 
+_SUFFIXES = {"jpg": (".jpg", ".jpeg"), "pdf": (".pdf",)}
+
+
+def _named_suffix(out: Optional[_Path]) -> str:
+    """The suffix of a file the caller named, lower case; empty for a directory or no --out."""
+    if out is None or str(out).endswith(("/", "\\")) or out.expanduser().is_dir():
+        return ""
+    return out.suffix.lower()
+
+
 def _target(out: Optional[_Path], kind: str) -> _Path:
+    """Where the certificate should go. The caller's file name is kept; one without a suffix gets the format's."""
     name = f"nycu-enrollment-certificate-{_dt.date.today():%Y%m%d}.{kind}"
     if out is None:
         downloads = _Path.home() / "Downloads"
         return (downloads if downloads.is_dir() else _Path.cwd()) / name
-    out = out.expanduser()
-    if out.is_dir() or str(out).endswith(("/", "\\")):
-        return out.resolve() / name
-    return out.resolve().with_suffix("." + kind)
+    if not _named_suffix(out):
+        out = out.expanduser()
+        return out.resolve() / name if out.is_dir() or str(out).endswith(("/", "\\")) else out.resolve().with_suffix("." + kind)
+    target = out.expanduser().resolve()
+    return target if target.suffix.lower() in _SUFFIXES[kind] else target.with_suffix("." + kind)
+
+
+def _write_new(target: _Path, data: bytes) -> _Path:
+    """Writes data to a new file, readable by the owner only. An existing file is never replaced: the name gets ' (1)', ' (2)'."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    stem, suffix, n = target.stem, target.suffix, 1
+    while True:
+        try:
+            fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600)
+        except FileExistsError:
+            target = target.with_name(f"{stem} ({n}){suffix}")
+            n += 1
+            continue
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+        return target
 
 
 if __name__ == "__main__":
