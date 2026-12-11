@@ -33,6 +33,7 @@ def load(name: str):
 leave, mail, tuition, e3web, cos, library = load("leave"), load("mail"), load("tuition"), load("e3web"), load("cos"), load("library")
 policyhub = load("policyhub")
 classroom, saoffice, eportfolio = load("classroom"), load("saoffice"), load("eportfolio")
+card = load("card")
 failures: list[str] = []
 total = 0
 
@@ -294,6 +295,131 @@ out, code = run(cos.answer_survey, course_id="500001", teacher_id="T1", answers=
 check("cos survey: confirm sends once", sum("/questionnaire/answers" in u for _, u in cos_fake.calls) == 1 and out["data"]["sent"] is True)
 check("cos menu paths", cos.menu_paths([{"value": 1, "label": "A", "children": [{"value": "x", "label": "B"}]}]) == [(["1", "x"], ["A", "B"])])
 check("cos menu keys padded", cos.menu_for(["1", "2"]) == {"type": "1", "dep_category": "2", "college_no": "", "dep_uid": "", "group": "", "grade": "", "class": ""})
+
+# ── card office ──
+tok = card.jwt_encode({"a": 1, "名": "x"})
+check("card jwt: round trip", card.jwt_payload(tok) == {"a": 1, "名": "x"})
+check("card jwt: HS256 signature like PyJWT", tok.split(".")[0] == "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9")
+check("card address split", card.split_address("300新竹市東區大學路1001號") == {"zip_code": "300", "city": "新竹市", "district": "東區", "addr": "大學路1001號"})
+check("card mask keeps the tail", card.mask("0900000123") == "*******123")
+
+
+def card_answer(data) -> bytes:
+    return json.dumps({"res_code": 200, "res_msg": "ok", "data": card.jwt_encode({"exp": 1, "data": data})}).encode()
+
+
+CARD = {"serial_no": "0000000001", "oct_in": "111", "oct_out": "222", "type_id": 3, "identify_id": 1, "run_at": "2025-01-01T00:00:00", "loss": True, "status": 1}
+card_fake = FakeOpener({
+    "/front/cgi_get_card_log": card_answer([CARD]), "/front/cgi_get_type": card_answer([{"type_id": 3, "type_name": "Purse card"}]),
+    "/front/cgi_get_identify": card_answer([{"identify_id": 1, "identify_name": "Student"}]),
+    "/front/cgi_get_loss": card_answer([{"id": 7, "oct_in": "111", "serial_no": "0000000001", "report_status": 0}, {"id": 8, "oct_in": "111", "serial_no": "0000000001", "report_status": 1}]),
+    "/front/cgi_get_people_detail": card_answer({"cname": "Test Student", "uid": "000000000", "email": "test@example.edu", "tel": "0900000123", "addr": "300新竹市東區大學路1號", "birth": "2000-01-01T00:00:00"}),
+    "/config/cgi_get_web": card_answer([]), "/front/cgi_update_loss": card_answer(None), "/front/cgi_delete_loss": card_answer(None),
+})
+card.relay = lambda _direct: (card_fake, "", "https://card.nycu.edu.tw/sso_login/?data=" + card.jwt_encode({"data": {"access_token": "t"}}))
+out, code = run(card.cards)
+check("card list: type and identity names", code == 0 and out["data"]["cards"][0]["type"] == "Purse card" and out["data"]["cards"][0]["stored_value"] is True)
+check("card list: pending report is cancellable", [r["cancellable"] for r in out["data"]["loss_reports"]] == [True, False])
+card_fake.calls.clear()
+out, code = run(card.report_loss, serial_no="0000000001", kind="lost", confirm=False)
+check("card loss: preview sends nothing", code == 0 and out["data"]["sent"] is False and not any("cgi_update_loss" in u for _, u in card_fake.calls))
+check("card loss: preview masks contact details", "0900000123" not in json.dumps(out) and "test@" not in json.dumps(out))
+out, code = run(card.report_loss, serial_no="0000000001", kind="lost", confirm=True)
+check("card loss: confirm sends once", sum("cgi_update_loss" in u for _, u in card_fake.calls) == 1 and out["data"]["sent"] is True)
+form = card.full_address(card.loss_form(CARD, {"addr": "300新竹市東區大學路1號", "cname": "A", "birth": "2000-01-01T00"}, "damaged", False))
+check("card loss form: refund form fields like the site", form["logout_type"] == "A" and form["refund_type"] == "2" and form["addr"] == "新竹市東區大學路1號" and form["zip_code"] == "300")
+check("card loss form: card without a purse sends the short form", set(card.loss_form({**CARD, "loss": False}, {}, "lost", False)) == {"oct_in", "serial_no", "logout_type", "logout_reason"})
+card_fake.calls.clear()
+out, code = run(card.cancel_loss, report_id="8", confirm=True)
+check("card cancel: processed report blocks even with confirm", out["data"]["cancelled"] is False and not any("cgi_delete_loss" in u for _, u in card_fake.calls))
+out, code = run(card.cancel_loss, report_id="7", confirm=False)
+check("card cancel: preview sends nothing", out["data"]["cancelled"] is False and not any("cgi_delete_loss" in u for _, u in card_fake.calls))
+
+# ── classroom booking ──
+check("classroom periods: span", classroom.period_span("34") == ("10:10", "12:00") and classroom.period_span("n5") == ("12:20", "14:10"))
+check("classroom fee parts: site rule", [classroom.fee_parts(p) for p in ("34", "n", "n5", "4n5", "89a")] == [1, 1, 1, 2, 2])
+check("classroom fee: discount", classroom.fee_total(8000, 1, {"feeRequired": "Y", "discountPercent": 90}) == (90, 800) and classroom.fee_total(8000, 2, {"feeRequired": "N"}) == (0, 0))
+for bad in ("35", "x"):
+    try:
+        classroom.period_span(bad)
+        check(f"classroom periods: {bad!r} rejected", False)
+    except SystemExit:
+        check(f"classroom periods: {bad!r} rejected", True)
+CR = {
+    "/rest/auth/user/authentication/ssoToken": b'{"authToken": "t"}',
+    "/resourceCates/pager": json.dumps({"resultList": [{"cateId": "C1", "name": "Test Campus", "councilPolicy": {"resourceBookingPolicy": {"policyContents": {"reviewBookingFlag": "Y"}}}}]}).encode(),
+    "/resourceAndBookings/available": json.dumps([{"rid": "R1", "code": "EC015", "name": "EC015", "resourceLocation": {"name": "Building"}}]).encode(),
+    "/conferenceRooms/R1": b'{"rid": "R1", "roomLevel": "L1", "deptId": "D2"}',
+    "/resourceLevel/pager": b'{"resultList": [{"lid": "L1", "name": "A", "fees": 8000}]}',
+    "/member/user/depts": json.dumps([{"deptId": "D1", "name": "Top", "childDepts": [{"deptId": "D2", "name": "Office", "engName": "Office"}]}]).encode(),
+    "/bookingReason/pager": json.dumps({"resultList": [{"rid": "X1", "name": "Club", "feeRequired": "Y", "discountPercent": 90}, {"rid": "X2", "name": "Make-up", "chooseCourse": "Y", "feeRequired": "N"}]}).encode(),
+    "/accounts/myProfile": json.dumps({"memberAccount": {"uuid": "U1", "name": "Test Student", "email": "a@example.edu"}}).encode(),
+    "/user/bookings/B1/status/cancel": b"",
+    "/user/bookings/B1": b'{"bid": "B1", "mainResourceName": "EC015", "status": "W"}',
+    "/rest/council/user/bookings": b'{"bid": "B1", "status": "W"}',
+}
+cr_fake = FakeOpener(dict(sorted(CR.items(), key=lambda kv: -len(kv[0]))))
+classroom.relay = lambda _direct: (cr_fake, "ssoToken=abc", "https://classroom.nycu.edu.tw/")
+BOOKS = lambda: [(m, u) for m, u in cr_fake.calls if m == "POST" and u.endswith("/rest/council/user/bookings")]  # noqa: E731
+args = dict(day="2030-01-07", periods="34", room="EC015", reason="X1", notes="study", campus="Test", phone=None)
+out, code = run(classroom.book, **args, confirm=True)
+check("classroom book: no phone on the profile blocks confirm", out["data"]["sent"] is False and not BOOKS())
+out, code = run(classroom.book, **{**args, "phone": "0900000000"}, confirm=False)
+check("classroom book: preview sends nothing", code == 0 and out["data"]["sent"] is False and not BOOKS() and not [c for c in cr_fake.calls if c[0] == "PUT"])
+check("classroom book: preview fee and review", out["data"]["fee"] == 800 and out["data"]["review"] is True and out["data"]["level"] == "A")
+out, code = run(classroom.book, **{**args, "reason": "X2", "phone": "0900000000"}, confirm=True)
+check("classroom book: course reasons block", out["data"]["sent"] is False and not BOOKS())
+out, code = run(classroom.book, **{**args, "phone": "0900000000"}, confirm=True)
+check("classroom book: confirm saves the phone, then books once", len(BOOKS()) == 1 and out["data"]["booking_id"] == "B1"
+      and [u.rsplit("/", 1)[-1] for m, u in cr_fake.calls if m == "PUT"] == ["myProfile"])
+body = classroom.booking_body({"uuid": "U1", "name": "N"}, {"rid": "R1", "deptId": "D2"}, {"name": "A", "fees": 8000}, {"name": "Office", "engName": "Office"},
+                              {"name": "Club", "feeRequired": "Y"}, "2030-01-07", "10:10", "12:00", "n", 800, 90)
+check("classroom book: body like the site", body["mainResourceId"] == "R1" and body["bookingStartDate"] == "2030/01/07 10:10:00" and body["bookingMode"] == "single" and body["bookingTotalFees"] == 800)
+cr_fake.calls.clear()
+out, code = run(classroom.cancel, booking_id="B1", reason="r", confirm=False)
+check("classroom cancel: preview sends nothing", out["data"]["cancelled"] is False and not [c for c in cr_fake.calls if c[0] == "PUT"])
+out, code = run(classroom.cancel, booking_id="B1", reason="r", confirm=True)
+check("classroom cancel: confirm cancels once", [u.rsplit("/", 3)[-3:] for m, u in cr_fake.calls if m == "PUT"] == [["B1", "status", "cancel"]] and out["data"]["cancelled"] is True)
+
+
+# ── E3 mail: send ──
+class E3Fake(FakeOpener):
+    """create.php POST lands on compose.php?m=9; a compose.php POST with send leaves the form."""
+
+    def open(self, req, timeout=None):
+        url, method = req.full_url, req.get_method()
+        data = (req.data or b"").decode()
+        self.calls.append((method, url + ("?" + data if method == "POST" else "")))
+        if method == "POST" and url.endswith("create.php"):
+            return FakeResponse(COMPOSE.encode(), "https://e3p.nycu.edu.tw/local/dcpcmail/compose.php?m=9")
+        if method == "POST" and url.endswith("compose.php"):
+            return FakeResponse(b"", "https://e3p.nycu.edu.tw/local/dcpcmail/view.php?t=inbox")
+        return super().open(req, timeout)
+
+
+CREATE = '<input name="sesskey" type="hidden" value="s1" /><select class="custom-select" name="c" id="id_c"><option value="1">Site</option><option value="500">Course A</option></select>'
+COMPOSE = '<input type="hidden" name="m" value="9" /><input name="sesskey" type="hidden" value="s2" /><input type="hidden" name="content[itemid]" value="44" /><input value="44" name="attachments" type="hidden" />'
+PEOPLE = ('<div class="mail_form_recipient"><span class="mail_form_recipient_role mail_hidden" data-role-recipient="11"></span><span class="mail_form_recipient_name">Dept / Teacher One<br></span></div>'
+          '<div class="mail_form_recipient"><span class="mail_form_recipient_role mail_hidden" data-role-recipient="12"></span><span class="mail_form_recipient_name">Dept / Student Two<br></span></div>')
+check("e3 mail: course options skip the site entry", e3web.parse_courses(CREATE) == [{"id": "500", "name": "Course A"}])
+check("e3 mail: recipients", e3web.parse_recipients(PEOPLE) == [{"id": "11", "name": "Dept / Teacher One"}, {"id": "12", "name": "Dept / Student Two"}])
+e3_fake = E3Fake({"create.php": CREATE.encode(), "compose.php": COMPOSE.encode(), "ajax.php": json.dumps({"msgerror": "", "info": "", "html": PEOPLE}).encode()})
+e3web._mail_session = lambda: e3_fake
+SENDS = lambda: [u for m, u in e3_fake.calls if m == "POST" and "compose.php" in u and "send=" in u]  # noqa: E731
+DISCARDS = lambda: [u for m, u in e3_fake.calls if m == "POST" and "discard=" in u]  # noqa: E731
+margs = dict(course="500", to=["Teacher One"], cc=[], bcc=[], subject="s", body="b")
+out, code = run(e3web.send_mail, **margs, confirm=False)
+check("e3 mail: preview sends nothing and discards its draft", code == 0 and out["data"]["sent"] is False and not SENDS() and len(DISCARDS()) == 1)
+check("e3 mail: preview resolves names", out["data"]["recipients"]["to"] == [{"id": "11", "name": "Dept / Teacher One"}])
+out, code = run(e3web.send_mail, **{**margs, "to": ["Dept"]}, confirm=True)
+check("e3 mail: ambiguous name blocks confirm", out["data"]["sent"] is False and not SENDS())
+out, code = run(e3web.send_mail, **{**margs, "cc": ["11"]}, confirm=True)
+check("e3 mail: same person twice blocks confirm", out["data"]["sent"] is False and not SENDS())
+e3_fake.calls.clear()
+out, code = run(e3web.send_mail, **{**margs, "bcc": ["12"]}, confirm=True)
+upd = [u for m, u in e3_fake.calls if "ajax.php" in u and "updaterecipients" in u]
+check("e3 mail: confirm sets roles, sends once, keeps the message", out["data"]["sent"] is True and len(SENDS()) == 1 and not DISCARDS()
+      and upd and "recipients=11%2C12" in upd[0] and "roleids=0%2C2" in upd[0])
 
 print(f"\n{total - len(failures)}/{total} passed")
 sys.exit(1 if failures else 0)
