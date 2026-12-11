@@ -14,6 +14,7 @@ from __future__ import annotations
 import contextlib
 import datetime as dt
 import importlib.util
+from urllib.error import URLError
 import io
 import json
 import sys
@@ -151,6 +152,30 @@ check("leave apply: a course whose teacher does not sign fails", code == 1 and n
 fake.calls.clear()
 out, code = run(leave.apply, **args, confirm=True)
 check("leave apply: confirm posts submit.php once", sum("submit.php" in u for _, u in fake.calls) == 1)
+
+
+class FlakyOpener(FakeOpener):
+    """Raises on the given path after recording the request."""
+
+    def __init__(self, routes, fail_on, exc):
+        super().__init__(routes)
+        self.fail_on, self.exc = fail_on, exc
+
+    def open(self, req, timeout=None):
+        resp = super().open(req, timeout)
+        if self.fail_on in (req.full_url if hasattr(req, "full_url") else str(req)):
+            raise self.exc
+        return resp
+
+
+good = fake
+leave.relay = lambda _direct: (FlakyOpener(good.routes, "submit.php", TimeoutError("timed out")), "", "")
+out, code = run(leave.apply, **args, confirm=True)
+check("leave apply: a timeout on submit.php reports an unknown outcome", code == 1 and "may or may not" in json.dumps(out) and "leave_list_forms" in json.dumps(out))
+leave.relay = lambda _direct: (FlakyOpener(good.routes, "form_list.php", URLError("down")), "", "")
+out, code = run(leave.apply, **args, confirm=True)
+check("leave apply: offline before the POST says to retry and never posts", code == 1 and "did not answer" in json.dumps(out))
+leave.relay = lambda _direct: (good, "", "")
 
 fake.calls.clear()
 out, code = run(leave.withdraw, form_id="20260101009", confirm=False)
