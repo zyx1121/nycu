@@ -24,6 +24,7 @@ if _LIB not in _sys.path:
     _sys.path.insert(0, _LIB)
 
 import datetime as _dt
+import http.client
 import json
 import mimetypes
 import re
@@ -337,13 +338,14 @@ def apply(
     try:
         before = {f["form_id"] for f in parse_forms(_get(opener, "form_list.php?t=3"), "pending")}
         body, ctype = multipart(build_submission(d1, d2, code, reason.strip(), phone, picked, {"exam": exam, "concern": concern, "reasons": mental_reason}), files)
-    except OSError:
+    except (OSError, http.client.HTTPException):
         _offline()
     try:
-        with opener.open(Request(BASE + "submit.php", data=body, headers={**UA, "Content-Type": ctype}), timeout=120) as r:
+        # 60 s keeps the POST inside the MCP runner's 120 s limit, so this handler, not the runner, reports a slow submit.
+        with opener.open(Request(BASE + "submit.php", data=body, headers={**UA, "Content-Type": ctype}), timeout=60) as r:
             answer = text(r.read().decode("utf-8", errors="replace"))[:300]
         after = parse_forms(_get(opener, "form_list.php?t=3"), "pending")
-    except OSError as e:
+    except (OSError, http.client.HTTPException) as e:
         _unknown_outcome(e)
     new = [f for f in after if f["form_id"] not in before]
     if not new:
