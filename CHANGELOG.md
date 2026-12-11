@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.1](https://github.com/zyx1121/nycu/compare/v0.13.0...v0.13.1) (2026-12-11)
+
+
+### Bug fixes
+
+* never overwrite a saved certificate, and give each scheduled attendance run its own action ([#36](https://github.com/zyx1121/nycu/issues/36)) ([f47fd15](https://github.com/zyx1121/nycu/commit/f47fd156a930baf996407dc23cbe9ec30d34af44)), closes [#24](https://github.com/zyx1121/nycu/issues/24) [#25](https://github.com/zyx1121/nycu/issues/25)
+
 ## [0.13.0](https://github.com/zyx1121/nycu/compare/v0.12.0...v0.13.0) (2026-12-11)
 
 
