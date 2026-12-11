@@ -21,16 +21,19 @@ $ timetable_list_semesters
 {"data": ["1152", "1151", "114X", "1142", "1141", ...], "metadata": {"count": 83}}
 ```
 
-阳明交大的学生要在 E3、课表、门户网站和好几个校内系统之间切换。这个 MCP server 给 Claude、Codex、VS Code 和 Cursor 46 个工具，密码和 TOTP 密钥不会离开你的电脑。
+阳明交大的学生要在 E3、课表、门户网站和好几个校内系统之间切换。这个 MCP server 给 Claude、Codex、VS Code 和 Cursor 65 个工具，密码和 TOTP 密钥不会离开你的电脑。
 
 ## 功能
 
 - **读 E3**：课程、作业、期限、成绩、老师回馈、讨论区和教材下载(15 个工具)。
 - **查公开课表**：课程、上课时间、剩余名额和课纲，不用登录(5 个工具)。
 - **读注册组**：各学期平均与排名、各科成绩、在学证明(3 个工具)。
-- **读选课系统**：已选课程与名额、志愿、停修和选课时程(4 个工具)。
+- **处理选课**：已选课程、志愿、停修和时程，加上预排、加选、退选、停修、取消停修和期末课程问卷，都先预览(14 个工具)。
 - **处理请假**：列假单、看每一关签核、申请请假、撤回待签核的假单，送出前先预览(4 个工具)。
-- **读 E3 预警**：老师在期中送出的预警(1 个工具)。
+- **读 E3 预警与站内信**：期中预警，和老师发通知用的 E3 站内信(3 个工具)。
+- **查图书馆**：书、论文和文章的馆藏与状态，不用登录；加上你的借阅、预约和罚款(2 个工具)。
+- **送校务建言**：列出你的建言和处理记录，预览后送出新建言(4 个工具)。
+- **查论文提交**：9 个步骤的进度、退件记录和档案记录(1 个工具)。
 - **查领信**：文书组待领的挂号信和包裹(1 个工具)。
 - **拿学杂费文件**：缴费单、缴费说明和缴费证明(2 个工具)。
 - **查校内电话簿**：单位和人员的分机，不用登录(1 个工具)。
@@ -112,9 +115,13 @@ Install the NYCU MCP server (npm package @zyx1121/nycu) on your VM and use it fo
 | E3 | `e3p_whoami`、`e3p_list_courses`、`e3p_list_assignments`、`e3p_list_due`、`e3p_list_announcements`、`e3p_get_discussion`、`e3p_list_discussions`、`e3p_list_updates`、`e3p_list_notifications`、`e3p_list_quizzes`、`e3p_get_submission`、`e3p_list_grades`、`e3p_get_content`、`e3p_download_file`、`e3p_logout` | E3 权杖 |
 | 课表 | `timetable_list_semesters`、`timetable_search_courses`、`timetable_lookup_courses`、`timetable_get_syllabus`、`timetable_get_periods` | 不需要 |
 | 注册组 | `regist_list_semesters`、`regist_list_grades`、`regist_get_certificate` | init |
-| 选课 | `cos_get_status`、`cos_list_courses`、`cos_list_wishes`、`cos_list_withdrawals` | init |
+| 选课 | `cos_get_status`、`cos_list_courses`、`cos_list_wishes`、`cos_list_withdrawals`、`cos_list_planned`、`cos_plan_course`、`cos_unplan_course`、`cos_add_course`、`cos_drop_course`、`cos_withdraw_course`、`cos_cancel_withdrawal` | init |
 | 请假 | `leave_list_forms`、`leave_get_form`、`leave_apply`、`leave_withdraw` | init，加上校内网络或 VPN |
 | E3 预警 | `e3p_list_warnings` | init |
+| E3 站内信 | `e3p_list_mail`, `e3p_get_mail` | init |
+| 图书馆 | `library_search`, `library_get_account` | 搜索不用，借阅要 init |
+| 校务建言 | `policyhub_list_suggestions`, `policyhub_get_suggestion`, `policyhub_list_announcements`, `policyhub_submit_suggestion` | init |
+| 论文提交 | `thesis_get_status` | init |
 | 领信 | `mail_list_pending` | init |
 | 学杂费 | `tuition_list_bills`、`tuition_download` | init，加上校内网络或 VPN |
 | 电话簿 | `phonebook_search` | 不需要 |
@@ -126,9 +133,11 @@ Install the NYCU MCP server (npm package @zyx1121/nycu) on your VM and use it fo
 - **签到会写入真实纪录**：`parttime_sign_in` 和 `parttime_sign_out` 需要 `confirm=true`。先用 `dry_run` 试。
 - **签到只测到确认页**：签到签退流程测到确认页为止，没有实际送出过。
 - **在学证明是图档**：注册组免费发 JPEG。`regist_get_certificate` 照原样存，`format=pdf` 会包成 PDF。
-- **选课只读**：没有任何工具会加选、退选或停修。
-- **校务写入先预览**：`leave_apply` 和 `leave_withdraw` 没有 `confirm=true` 只回预览。
+- **校务写入先预览**：请假、选课、问卷和建言的写入工具，没有 `confirm=true` 只回预览。
+- **选课写入部分实测**：预排加入与移除真的跑过(只有自己看得到的草稿)。加选、退选、停修和取消停修只测到预览，因为选课还没开放。
 - **请假写入没有真送过**：申请预览在真实系统测过；最后送出和 `leave_withdraw` 还没真的送过。
+- **问卷与建言的送出还没实测**：`cos_answer_survey` 和 `policyhub_submit_suggestion` 只测到预览。
+- **读 E3 站内信会标成已读**：`e3p_get_mail` 和网页一样打开信件。
 - **领信用姓名查**：`mail_list_pending` 用姓名搜索，同名同学的信也会出现。
 - **E3 用别的账号密码**：E3 不收门户网站密码时，运行 `npx -y @zyx1121/nycu login e3`。
 

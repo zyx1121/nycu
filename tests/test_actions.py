@@ -30,7 +30,8 @@ def load(name: str):
     return module
 
 
-leave, mail, tuition, e3web = load("leave"), load("mail"), load("tuition"), load("e3web")
+leave, mail, tuition, e3web, cos, library = load("leave"), load("mail"), load("tuition"), load("e3web"), load("cos"), load("library")
+policyhub = load("policyhub")
 failures: list[str] = []
 total = 0
 
@@ -184,6 +185,101 @@ w = e3web.parse_warnings(NONE)
 check("e3 warnings: none", w["warnings"] == [] and w["tabs"] == ["說明"])
 SOME = '<section id="region-main"><table><tr><th>課程</th><th>教師</th><th>預警原因</th></tr><tr><td>Sample Course</td><td>Teacher One</td><td>缺課</td></tr></table></section>'
 check("e3 warnings: rows keyed by header", e3web.parse_warnings(SOME)["warnings"] == [{"課程": "Sample Course", "教師": "Teacher One", "預警原因": "缺課"}])
+
+# ── E3 mail ──
+LIST = """<div class="mail_list"><div class="mail_item mail_unread r1"><span class="mail_flags"></span><a href="https://e3p.nycu.edu.tw/local/dcpcmail/view.php?t=inbox&amp;m=101&amp;offset=0" class="mail_link"><span class="mail_users">Dept / Teacher One</span><span class="mail_summary"><span class="mail_label mail_course">1151.500001</span><span class="mail_group_labels"></span>Sample notice</span><span class="mail_date" title="2026年12月2日,23:01">12月 2日</span></a></div>
+<div class="mail_item r0"><a href="https://e3p.nycu.edu.tw/local/dcpcmail/view.php?t=inbox&amp;m=102&amp;offset=0" class="mail_link"><span class="mail_users">Teacher Two</span><span class="mail_summary"><span class="mail_label mail_course">1141.500002</span><span class="mail_group_labels"></span>Old one</span><span class="mail_date" title="2026年1月3日,08:05">1月 3日</span></a></div></div>"""
+ml = e3web.parse_mail_list(LIST, "inbox")
+check("e3 mail list: ids, subjects, unread", [(m["id"], m["subject"], m["unread"]) for m in ml] == [("101", "Sample notice", True), ("102", "Old one", False)])
+check("e3 mail list: course and iso time", ml[0]["course"] == "1151.500001" and ml[1]["date"] == "2026-01-03T08:05:00+08:00")
+VIEW = """<div class="mail_view"><div class="mail_subject"><h3 class="">Hello</h3></div><div class="mail_info"><a class="user_from" href="#">Teacher One</a><span class="mail_date" title="">2026年09月24日,22:29</span>
+<div class="mail_recipients"><div><span class="mail_role">收件人</span><a href="#">Student A</a> <a href="#">Student B</a></div></div></div>
+<div class="mail_body"><div class="mail_content"><p>line one</p><p>line two</p><a href="https://e3p.nycu.edu.tw/pluginfile.php/1/x/notes.pdf">notes.pdf</a></div><div id="local_dcpcmail_form_new_label"></div></div></div>"""
+mv = e3web.parse_mail(VIEW, "101")
+check("e3 mail view: fields", mv["subject"] == "Hello" and mv["from"] == "Teacher One" and mv["date"] == "2026-09-24T22:29:00+08:00")
+check("e3 mail view: recipients and body", mv["recipients"] == {"收件人": ["Student A", "Student B"]} and "line one" in mv["body"] and "line two" in mv["body"])
+check("e3 mail view: attachments", mv["attachments"] == [{"name": "notes.pdf", "url": "https://e3p.nycu.edu.tw/pluginfile.php/1/x/notes.pdf"}])
+
+# ── library ──
+DOCS = {"docs": [{"pnx": {"display": {"title": ["Sample Book "], "creator": ["Author, One$$QAuthor"], "creationdate": ["2020"], "type": ["book"], "publisher": ["Pub"]},
+                          "control": {"recordid": ["alma1"]}, "addata": {"isbn": ["9780000000000"]}},
+                  "delivery": {"displayedAvailability": None, "bestlocation": {"availabilityStatus": "available", "mainLocation": "Main", "subLocation": "Stacks", "callNumber": "Q1"}, "deliveryCategory": ["Alma-P"]}}]}
+lb = library.parse_docs(DOCS)[0]
+check("library: hit fields", lb["title"] == "Sample Book" and lb["authors"] == ["Author, One"] and lb["isbn"] == "9780000000000" and lb["year"] == "2020")
+check("library: shelf and availability", lb["availability"] == "available" and lb["location"] == "Main Stacks Q1" and lb["online"] is False and "alma1" in lb["url"])
+check("library: nested account records", library.records({"data": {"loans": {"loan": [{"title": "x"}]}}}, "loans", "loan") == [{"title": "x"}])
+
+# ── policyhub ──
+class NoHub:
+    def __init__(self):
+        raise AssertionError("preview must not sign in")
+
+
+real_hub = policyhub.Hub
+policyhub.Hub = NoHub
+out, code = run(policyhub.submit, subject="s", description="d", attach=[], confirm=False)
+check("policyhub submit: preview never signs in or sends", code == 0 and out["data"]["sent"] is False)
+out, code = run(policyhub.submit, subject=" ", description="d", attach=[], confirm=True)
+check("policyhub submit: empty subject blocks confirm", code == 0 and out["data"]["sent"] is False and out["data"]["blocked"] == ["subject is empty"])
+policyhub.Hub = real_hub
+
+# ── cos writes ──
+ROW = {"acy": "115", "sem": "2", "cos_id": "500001", "cos_cname": "範例", "cos_credit": "3", "lecturers": "Teacher One", "cos_time": "M56", "num_limit": "60",
+       "registered_num": "10", "wType": "X", "wType_cname": "一般課程", "conflict_num": "0", "cos_type_code": "2"}
+COS = {
+    "/registration/check": {"status": "success", "cmsg": "開放"},
+    "/preregistration/list": [],
+    "/parameter/user-info": {"type": "2", "dep_category": "2*", "college_no": "C", "dep_uid": "U", "group": "*", "grade": "*", "class": "*", "regist_acysem": [{"acysem": "1152"}]},
+    "/preregistration/course-list": [ROW],
+    "/registration/course-list": {"500001": {"status": "success", "cos_type_code": "2", "wType": "X", "category_type": ""}},
+    "/registration/semester-list": [ROW],
+    "/withdrawal/setting": {"status": "success", "isWithinPeriod": True, "start": "s", "end": "e", "setting": {"withdrawalLimit": "2"}},
+    "/withdrawal/courses": {"status": "success", "data": [{"cos_id": "500001", "cos_cname": "範例", "cos_credit": "3", "lecturer": "Teacher One"}]},
+    "/withdrawal/list": {"data": [{"acy": "115", "sem": "2", "cos_id": "500002", "cos_cname": "Other"}]},
+}
+WRITES = ("/registration/add", "/registration/delete", "/preregistration/add", "/preregistration/delete", "/withdrawal/apply", "/withdrawal/cancel")
+cos_fake = FakeOpener({"portalLogin": b'sessionStorage.setItem("token","t")', **{k: json.dumps(v).encode() for k, v in COS.items()}, **{k: b'[{"status":"success","cmsg":"ok"}]' for k in WRITES}})
+cos_fake.routes = dict(sorted(cos_fake.routes.items(), key=lambda kv: -len(kv[0])))
+cos.relay = lambda _direct: (cos_fake, 'sessionStorage.setItem("token","t")', "https://cos.nycu.edu.tw/")
+cases = [
+    (cos.plan, dict(course_id="500001", department=None)),
+    (cos.add, dict(course_id="500001", wish=None, department=None)),
+    (cos.drop, dict(course_id="500001")),
+    (cos.withdraw, dict(course_id="500001", reason="r", semester=None)),
+    (cos.cancel_withdrawal, dict(course_id="500002", semester=None)),
+]
+for fn, kw in cases:
+    cos_fake.calls.clear()
+    out, code = run(fn, **kw, confirm=False)
+    sent = [u for _, u in cos_fake.calls if u.endswith(WRITES)]
+    check(f"cos {fn.__name__}: preview sends no write", code == 0 and out["metadata"]["confirm"] is False and not sent)
+cos_fake.calls.clear()
+out, code = run(cos.add, course_id="500001", wish=None, department=None, confirm=True)
+check("cos add: confirm plans then registers", [u.rsplit("/", 2)[-2] + "/" + u.rsplit("/", 1)[-1] for _, u in cos_fake.calls if u.endswith(WRITES)] == ["preregistration/add", "registration/add"] and out["data"]["registered"] is True)
+cos_fake.calls.clear()
+out, code = run(cos.withdraw, course_id="500001", reason="", semester=None, confirm=True)
+check("cos withdraw: no reason blocks even with confirm", out["data"]["applied"] is False and not [u for _, u in cos_fake.calls if u.endswith(WRITES)])
+SURVEY_LIST = [{"acy": "115", "sem": "1", "cos_id": "500001", "cos_name": "範例", "quest_template": "K", "isQuest": "Y", "isCourseWithdrawals": "N", "isQuestMsg": "",
+                "teachers": [{"teacher_id": "T1", "teacher_name": "Teacher One", "teacher_num": "1", "quest_template": "K", "isQuest": "Y", "isFilling": "N"}]}]
+SURVEY_DATA = {"templateName": {}, "1": {"categoryName": {"tw": "A"}, "cdata": {"1": {"gdata": {"1": {"questName": "Q1", "questType": "1", "questOption": ""}}},
+                                                                   "2": {"gdata": {"1": {"questName": "Q2", "questType": "3", "questOption": ""}}}}},
+               "2": {"categoryName": {"tw": "B"}, "cdata": {"1": {"gdata": {"1": {"questName": "Q3", "questType": "2", "questOption": "[{'sn': 1, 'qeustName': 'x'}, {'sn': 2, 'qeustName': 'y'}]"}}}}}}
+qs = cos.survey_questions(SURVEY_DATA)
+check("cos survey: keys and types", [(q["key"], q["type"]) for q in qs] == [("1_1_1", "rating"), ("1_2_1", "text"), ("2_1_1", "choice")])
+payload, problems = cos.survey_answers(qs, {"1_1_1": "5", "2_1_1": 2, "1_2_1": "a & b"})
+check("cos survey: payload like the site", payload == {"1_1_1": {"value": "5", "qtype": "1"}, "2_1_1": {"value": 2, "qtype": "2"}, "1_2_1": {"value": "a ＆ b", "qtype": "3"}} and not problems)
+check("cos survey: missing rating is flagged, text is optional", cos.survey_answers(qs, {"2_1_1": 1})[1] == ["1_1_1 (Q1) needs an answer"])
+cos_fake.routes.update({"/questionnaire/list": json.dumps(SURVEY_LIST).encode(), "/questionnaire/data": json.dumps(SURVEY_DATA).encode(), "/questionnaire/answers": b'{"status":"success","msg":"ok"}'})
+cos_fake.routes = dict(sorted(cos_fake.routes.items(), key=lambda kv: -len(kv[0])))
+cos_fake.calls.clear()
+out, code = run(cos.answer_survey, course_id="500001", teacher_id="T1", answers='{"1_1_1": "5", "2_1_1": 1}', confirm=False)
+check("cos survey: preview sends nothing", code == 0 and out["data"]["sent"] is False and not any("/questionnaire/answers" in u for _, u in cos_fake.calls))
+out, code = run(cos.answer_survey, course_id="500001", teacher_id="T1", answers='{"2_1_1": 1}', confirm=True)
+check("cos survey: incomplete answers block confirm", out["data"]["sent"] is False and not any("/questionnaire/answers" in u for _, u in cos_fake.calls))
+out, code = run(cos.answer_survey, course_id="500001", teacher_id="T1", answers='{"1_1_1": "5", "2_1_1": 1}', confirm=True)
+check("cos survey: confirm sends once", sum("/questionnaire/answers" in u for _, u in cos_fake.calls) == 1 and out["data"]["sent"] is True)
+check("cos menu paths", cos.menu_paths([{"value": 1, "label": "A", "children": [{"value": "x", "label": "B"}]}]) == [(["1", "x"], ["A", "B"])])
+check("cos menu keys padded", cos.menu_for(["1", "2"]) == {"type": "1", "dep_category": "2", "college_no": "", "dep_uid": "", "group": "", "grade": "", "class": ""})
 
 print(f"\n{total - len(failures)}/{total} passed")
 sys.exit(1 if failures else 0)

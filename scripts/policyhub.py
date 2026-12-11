@@ -1,0 +1,151 @@
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["typer", "rich", "playwright>=1.57", "keyring>=25"]
+# ///
+"""NYCU policy recommendation atoms (policyhub.nycu.edu.tw, 校務建言): my suggestions, announcements, submit.
+
+The portal relay lands on /auth/callback with a one-time code; POST
+/api/auth/exchange {code} turns it into a cookie session for the JSON API.
+
+`submit` previews by default. Only --confirm calls POST /api/suggestions
+and then uploads attachments; the site has no draft.
+"""
+from __future__ import annotations
+
+import sys as _sys
+from pathlib import Path as _Path
+
+_sys.path[:] = [p for p in _sys.path if _Path(p).resolve() != _Path(__file__).resolve().parent]
+_LIB = str(_Path(__file__).resolve().parent.parent / "lib")
+if _LIB not in _sys.path:
+    _sys.path.insert(0, _LIB)
+
+import json
+import mimetypes
+import re
+import uuid
+from typing import Any, Optional
+from urllib.error import HTTPError, URLError
+from urllib.request import Request
+
+import typer
+from rich.console import Console
+
+from _envelope import emit, fail  # noqa: E402
+from _html import text  # noqa: E402
+from _nycu_portal import PortalError, relay  # noqa: E402
+
+app = typer.Typer(rich_markup_mode=None, no_args_is_help=True, add_completion=False, help="NYCU policy recommendation atoms.")
+console = Console()
+
+BASE = "https://policyhub.nycu.edu.tw"
+
+
+class Hub:
+    def __init__(self) -> None:
+        try:
+            self.opener, _page, url = relay("policyhub")
+        except PortalError as e:
+            fail(e.message, why=e.why, hint=e.hint)
+        code = re.search(r"[?#&]code=([^&]+)", url)
+        if not code:
+            fail("policyhub sign-in failed", why="the relay gave no sign-in code", hint="try again later")
+        self.call("/api/auth/exchange", {"code": code.group(1)})
+
+    def call(self, path: str, body: Any = None, raw: Optional[tuple[bytes, str]] = None) -> Any:
+        headers = {"User-Agent": "Mozilla/5.0", "Accept": "application/json"}
+        data = None
+        if raw is not None:
+            data, headers["Content-Type"] = raw
+        elif body is not None:
+            data, headers["Content-Type"] = json.dumps(body).encode(), "application/json"
+        try:
+            with self.opener.open(Request(BASE + path, data=data, headers=headers), timeout=60) as r:
+                text = r.read().decode("utf-8", errors="replace")
+        except HTTPError as e:
+            fail("policyhub refused the request", why=f"{path}: HTTP {e.code} {e.read().decode('utf-8', 'replace')[:150]}", hint="check the id")
+        except URLError as e:
+            fail("policyhub did not answer", why=str(e), hint="try again later")
+        try:
+            return json.loads(text) if text.strip() else None
+        except json.JSONDecodeError:
+            return text
+
+
+def suggestion(s: dict) -> dict[str, Any]:
+    keep = ("uid", "id", "subject", "description", "status", "created_at", "updated_at", "reply", "response", "department", "dept_name")
+    return {k: v for k, v in s.items() if k in keep or not isinstance(v, (dict, list))}
+
+
+@app.callback()
+def _main() -> None:
+    """Keeps every command a subcommand."""
+
+
+@app.command("list", help="List my suggestions and a count per status.")
+def list_mine(page: int = typer.Option(1, "--page", help="Page number.")) -> None:
+    h = Hub()
+    mine = h.call(f"/api/suggestions/me?page={max(1, page)}&size=20") or {}
+    summary = h.call("/api/suggestions/me/stats/summary") or []
+    data = [suggestion(s) for s in mine.get("items") or []]
+    emit(data, {"count": len(data), "total": mine.get("total_items"), "page": mine.get("current_page"), "has_next_page": mine.get("has_next_page"),
+                "by_status": {x.get("status"): x.get("count") for x in summary if isinstance(x, dict)}})
+
+
+@app.command("get", help="Read one of my suggestions with its handling log.")
+def get(suggestion_id: str = typer.Argument(..., help="Suggestion uid from `list`.")) -> None:
+    if not re.fullmatch(r"[\w-]{4,64}", suggestion_id):
+        fail("invalid suggestion id", why=f"got {suggestion_id!r}", hint="take the uid from policyhub_list_suggestions")
+    h = Hub()
+    item = h.call(f"/api/suggestions/{suggestion_id}")
+    logs = h.call(f"/api/suggestions/{suggestion_id}/logs")
+    emit({"suggestion": item, "logs": logs})
+
+
+@app.command("announcements", help="List the active announcements of the policy recommendation system.")
+def announcements() -> None:
+    rows = Hub().call("/api/announcements?status=active") or []
+    data = [{"title": text(r.get("title_zh") or ""), "title_en": text(r.get("title_en") or ""), "date": r.get("post_date"), "pinned": r.get("is_pinned"),
+             "attachments": r.get("attachments") or []} for r in rows if isinstance(r, dict)]
+    emit(data, {"count": len(data)})
+
+
+def multipart(path: _Path) -> tuple[bytes, str]:
+    boundary = "----nycu" + uuid.uuid4().hex
+    kind = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+    body = (f'--{boundary}\r\nContent-Disposition: form-data; name="files"; filename="{path.name}"\r\nContent-Type: {kind}\r\n\r\n').encode()
+    return body + path.read_bytes() + f"\r\n--{boundary}--\r\n".encode(), f"multipart/form-data; boundary={boundary}"
+
+
+@app.command("submit", help="Submit a suggestion to the university. Without --confirm it only previews; a send is final.")
+def submit(
+    subject: str = typer.Option(..., "--subject", help="Subject."),
+    description: str = typer.Option(..., "--description", help="The suggestion itself."),
+    attach: list[str] = typer.Option([], "--attach", help="File to attach, repeatable."),
+    confirm: bool = typer.Option(False, "--confirm", help="Send it."),
+) -> None:
+    files = []
+    for p in attach:
+        f = _Path(p).expanduser()
+        if not f.is_file():
+            fail("attachment not found", why=str(f), hint="pass an absolute path")
+        files.append(f)
+    blocked = [m for m, bad in (("subject is empty", not subject.strip()), ("description is empty", not description.strip())) if bad]
+    data: dict[str, Any] = {"sent": False, "subject": subject.strip(), "description": description.strip(), "attachments": [f.name for f in files], "blocked": blocked}
+    if not confirm or blocked:
+        data["next"] = "fix: " + "; ".join(blocked) if blocked else "call again with confirm=true to send it; the university's offices read it and the send is final"
+        emit(data, {"confirm": False})
+        return
+    h = Hub()
+    created = h.call("/api/suggestions", {"subject": data["subject"], "description": data["description"]})
+    uid = (created.get("data") or created).get("uid") if isinstance(created, dict) else None
+    if not uid:
+        fail("policyhub did not return the new suggestion", why=str(created)[:200], hint="check policyhub_list_suggestions before sending again")
+    for f in files:
+        h.call(f"/api/suggestions/{uid}/attachments", raw=multipart(f))
+    emit({**data, "sent": True, "blocked": [], "uid": uid}, {"confirm": True})
+
+
+if __name__ == "__main__":
+    app()

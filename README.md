@@ -19,16 +19,19 @@ $ timetable_list_semesters
 {"data": ["1152", "1151", "114X", "1142", "1141", ...], "metadata": {"count": 83}}
 ```
 
-NYCU (陽明交大) students juggle E3, the course timetable, the portal and several campus systems. This MCP server gives Claude, Codex, VS Code and Cursor 46 tools for them, and your password and TOTP secret never leave your machine.
+NYCU (陽明交大) students juggle E3, the course timetable, the portal and several campus systems. This MCP server gives Claude, Codex, VS Code and Cursor 65 tools for them, and your password and TOTP secret never leave your machine.
 
 ## Features
 
 - **Reads E3**: courses, assignments, deadlines, grades, feedback, forums and material downloads (15 tools).
 - **Searches the public timetable**: courses, class times, seats left and syllabi, with no login (5 tools).
 - **Reads the registrar**: semester GPA and rank, course grades, and the enrollment certificate (3 tools).
-- **Reads course selection**: enrolled courses with seat counts, wish lists, withdrawals and the selection windows (4 tools).
+- **Handles course selection**: enrolled courses, wish lists, withdrawals and windows, plus plan, add, drop, withdraw and cancel a withdrawal, and the end-of-term course survey, each with a preview first (14 tools).
 - **Handles class leave**: lists forms, checks each sign-off step, applies for leave and withdraws a pending form, with a preview before anything is sent (4 tools).
-- **Reads E3 early warnings**: mid-term warnings teachers raised (1 tool).
+- **Reads E3 early warnings and E3 mail**: mid-term warnings, and the E3 mailbox teachers use for notices (3 tools).
+- **Searches the library**: books, theses and articles with shelf and availability, with no login, plus your loans, holds and fines (2 tools).
+- **Sends suggestions to the university**: lists yours and their handling, and submits a new one after a preview (4 tools).
+- **Checks thesis submission**: progress through the 9 steps, rejections and the file log (1 tool).
 - **Checks the mail room**: registered letters and parcels waiting for you (1 tool).
 - **Gets tuition documents**: bills, payment notes and payment receipts (2 tools).
 - **Searches the phone directory**: units and staff with their extensions, with no login (1 tool).
@@ -110,9 +113,13 @@ Install the NYCU MCP server (npm package @zyx1121/nycu) on your VM and use it fo
 | E3 | `e3p_whoami`, `e3p_list_courses`, `e3p_list_assignments`, `e3p_list_due`, `e3p_list_announcements`, `e3p_get_discussion`, `e3p_list_discussions`, `e3p_list_updates`, `e3p_list_notifications`, `e3p_list_quizzes`, `e3p_get_submission`, `e3p_list_grades`, `e3p_get_content`, `e3p_download_file`, `e3p_logout` | an E3 token |
 | Timetable | `timetable_list_semesters`, `timetable_search_courses`, `timetable_lookup_courses`, `timetable_get_syllabus`, `timetable_get_periods` | nothing |
 | Registrar | `regist_list_semesters`, `regist_list_grades`, `regist_get_certificate` | init |
-| Course selection | `cos_get_status`, `cos_list_courses`, `cos_list_wishes`, `cos_list_withdrawals` | init |
+| Course selection | `cos_get_status`, `cos_list_courses`, `cos_list_wishes`, `cos_list_withdrawals`, `cos_list_planned`, `cos_plan_course`, `cos_unplan_course`, `cos_add_course`, `cos_drop_course`, `cos_withdraw_course`, `cos_cancel_withdrawal`, `cos_list_surveys`, `cos_get_survey`, `cos_answer_survey` | init |
 | Class leave | `leave_list_forms`, `leave_get_form`, `leave_apply`, `leave_withdraw` | init and the campus network or VPN |
 | E3 warnings | `e3p_list_warnings` | init |
+| E3 mail | `e3p_list_mail`, `e3p_get_mail` | init |
+| Library | `library_search`, `library_get_account` | nothing for search, init for the account |
+| Suggestions | `policyhub_list_suggestions`, `policyhub_get_suggestion`, `policyhub_list_announcements`, `policyhub_submit_suggestion` | init |
+| Thesis | `thesis_get_status` | init |
 | Mail room | `mail_list_pending` | init |
 | Tuition | `tuition_list_bills`, `tuition_download` | init and the campus network or VPN |
 | Phone directory | `phonebook_search` | nothing |
@@ -124,9 +131,11 @@ Install the NYCU MCP server (npm package @zyx1121/nycu) on your VM and use it fo
 - **Attendance writes are real**: `parttime_sign_in` and `parttime_sign_out` need `confirm=true`. Run them with `dry_run` first.
 - **Attendance is tested without submitting**: the sign-in and sign-out flow is checked up to the confirmation page, not with a real record.
 - **The enrollment certificate is an image**: the registrar issues a free JPEG. `regist_get_certificate` saves it as is, or wraps it in a PDF with `format=pdf`.
-- **Course selection is read-only**: no tool adds, drops or withdraws a course.
-- **Campus writes preview first**: `leave_apply` and `leave_withdraw` only return a preview until you pass `confirm=true`.
+- **Campus writes preview first**: the leave, course selection, course survey and suggestion write tools only return a preview until you pass `confirm=true`.
+- **Course selection writes are partly tested**: planning and unplanning a course ran for real (a draft nobody sees). Add, drop, withdraw and cancel ran up to the preview; selection was closed.
 - **Leave writes are tested without sending**: the apply preview runs against the real system; the final submit and `leave_withdraw` have not been sent for real yet.
+- **Survey and suggestion sends are untested**: `cos_answer_survey` and `policyhub_submit_suggestion` ran up to the preview; neither has sent for real yet.
+- **Reading E3 mail marks it read**: `e3p_get_mail` opens the message as the website does.
 - **Mail search uses your name**: `mail_list_pending` searches the mail room by name, so a namesake's letters can appear.
 - **Other E3 credentials**: when E3 rejects your portal password, run `npx -y @zyx1121/nycu login e3`.
 
@@ -172,7 +181,7 @@ Issues and pull requests are welcome, including support for more NYCU systems. R
 
 Facts for coding agents and LLM tools. The rules for changing the code are in [AGENTS.md](AGENTS.md).
 
-- **Summary**: MCP server with 46 tools for NYCU E3, the public timetable, the portal, the registrar, course selection, class leave, E3 early warnings, the mail room, tuition, the phone directory, part-time attendance, university payments and the salary system.
+- **Summary**: MCP server with 65 tools for NYCU E3, the public timetable, the portal, the registrar, course selection and course surveys, class leave, E3 early warnings and mail, the library, suggestions to the university, thesis submission, the mail room, tuition, the phone directory, part-time attendance, university payments and the salary system.
 - **Type**: mcp
 - **Interfaces**: MCP `nycu` (stdio, `npx -y @zyx1121/nycu`); CLI `nycu init`, `nycu login e3`, `nycu reset`, `nycu parttime`
 - **Install**: `claude mcp add --scope user --transport stdio nycu -- npx -y @zyx1121/nycu`
@@ -180,7 +189,7 @@ Facts for coding agents and LLM tools. The rules for changing the code are in [A
 - **Verify**: call `timetable_list_semesters`, which needs no login
 - **Config**: `NYCU_PORTAL_CONFIG`, `NYCU_E3P_CONFIG`, `NYCU_E3P_TOKEN`, `NYCU_E3P_USERID`, `NYCU_E3P_BASE`, `NYCU_E3P_SERVICE`, `NYCU_CREDENTIAL_STORE`
 - **Secrets**: student ID, password and TOTP secret in the OS credential store (service `nycu`) or `~/.config/nycu/credentials.json`; tokens in `~/.config/nycu/`. Never ask a user for them in chat.
-- **Limits**: attendance writes are real and need `confirm=true`. Leave writes preview until `confirm=true`. Attendance tools are macOS only.
+- **Limits**: attendance writes are real and need `confirm=true`. Leave, course selection, survey and suggestion writes preview until `confirm=true`. Attendance tools are macOS only.
 
 ## Development
 
