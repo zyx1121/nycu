@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0](https://github.com/zyx1121/nycu/compare/v0.11.0...v0.12.0) (2026-12-11)
+
+
+### Features
+
+* course selection writes, course surveys, library, E3 mail, suggestions and thesis status ([#32](https://github.com/zyx1121/nycu/issues/32)) ([bc321ca](https://github.com/zyx1121/nycu/commit/bc321ca4ac4da8b78bf23425d31576ded78ceee3))
+
 ## [0.11.0](https://github.com/zyx1121/nycu/compare/v0.10.0...v0.11.0) (2026-12-11)
 
 
