@@ -35252,7 +35252,7 @@ var e3pTools = [
   scriptTool({
     name: "e3p_list_assignments",
     description: "Use to see what assignments a course has; returns the assignments of one course or all courses, and status=true adds your submission status at one extra API call each, so scope it with courseid.",
-    inputSchema: { courseid: exports_external.number().optional().describe("Course ID. Omit for all courses."), status: exports_external.boolean().optional().describe("Also fetch submission status per assignment.") },
+    inputSchema: { courseid: exports_external.number().optional().describe("Course ID. Omit for all courses."), status: exports_external.boolean().optional().describe("Also fetch submission status per assignment."), upcoming: exports_external.boolean().optional().describe("Only assignments due now or later. Default: false.") },
     annotations: read,
     script: script2,
     requires: requires2,
@@ -35263,6 +35263,7 @@ var e3pTools = [
       const argv = ["assignments"];
       pushPos(argv, input2.courseid);
       pushFlag(argv, "--status", input2.status);
+      pushFlag(argv, "--upcoming", input2.upcoming);
       return argv;
     }
   }),

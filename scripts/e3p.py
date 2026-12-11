@@ -314,6 +314,7 @@ def courses(
 def assignments(
     courseid: Optional[int] = typer.Argument(None, help="Course ID; omit for all enrolled"),
     status: bool = typer.Option(False, "--status/--no-status", help="Fetch your submission status per assignment (N+1 calls)"),
+    upcoming: bool = typer.Option(False, "--upcoming/--no-upcoming", help="Only assignments due now or later"),
 ) -> None:
     creds = _load_creds()
     if courseid:
@@ -337,7 +338,7 @@ def assignments(
                 "duedate": a.get("duedate") or None,
                 "cutoffdate": a.get("cutoffdate") or None,
                 "allowsubmissionsfromdate": a.get("allowsubmissionsfromdate") or None,
-                "intro": _strip_html(a.get("intro", "")),
+                "intro": _html_to_text(a.get("intro", "")),
                 "attachments": [
                     {"name": f.get("filename"), "url": f.get("fileurl")}
                     for f in a.get("introattachments", [])
@@ -352,7 +353,11 @@ def assignments(
                 entry["timemodified"] = sub.get("timemodified")
             items.append(entry)
 
-    items.sort(key=lambda x: x["duedate"] or 0)
+    if upcoming:
+        now = int(datetime.now().timestamp())
+        items = [x for x in items if x["duedate"] and x["duedate"] >= now]
+    # Items without a due date go last.
+    items.sort(key=lambda x: (x["duedate"] is None, x["duedate"] or 0))
 
     def human(d, _m):
         t = Table(show_header=True, header_style="bold")

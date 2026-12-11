@@ -61,6 +61,7 @@ describe("NYCU confirmation and argv compatibility", () => {
   });
   test("E3 and timetable preserve optional scoping and mixed course IDs", async () => {
     expect((await runCaptured("e3p_list_assignments", { courseid: 123, status: true })).argv).toEqual(["assignments", "123", "--status"]);
+    expect((await runCaptured("e3p_list_assignments", { upcoming: true })).argv).toEqual(["assignments", "--upcoming"]);
     expect((await runCaptured("timetable_lookup_courses", { cos_ids: [123, "456"], acysem: "1151" })).argv).toEqual(["lookup", "123", "456", "--acysem", "1151"]);
   });
   test("a missing uv returns a readable error instead of crashing", async () => {

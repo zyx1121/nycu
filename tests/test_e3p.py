@@ -100,6 +100,25 @@ class ReadToolsTest(unittest.TestCase):
         self.assertNotIn(CREDS["token"], out)
         return json.loads(out)
 
+    def assignments(self, **kwargs):
+        now = int(e3p.datetime.now().timestamp())
+        def mk(i, name, due, intro="x"):
+            return {"id": i, "cmid": i, "name": name, "duedate": due, "intro": intro}
+        def ws(function, **params):
+            return {"courses": [{"id": 1, "shortname": "C", "assignments": [
+                mk(1, "none", 0, "<p>A &amp; B</p><p>Line<br>two</p>"), mk(2, "later", now + 2000), mk(3, "soon", now + 1000), mk(4, "past", now - 1000)]}]}
+        out = self.run_command(e3p.assignments, ws, courseid=1, status=False, **kwargs)
+        return [r["name"] for r in out["data"]], out["data"]
+
+    def test_assignments_sort_without_due_date_last(self):
+        names, data = self.assignments(upcoming=False)
+        self.assertEqual(names, ["past", "soon", "later", "none"])
+        self.assertEqual(next(r for r in data if r["name"] == "none")["intro"], "A & B\nLine\ntwo")
+
+    def test_assignments_upcoming_keeps_items_due_from_now(self):
+        names, _ = self.assignments(upcoming=True)
+        self.assertEqual(names, ["soon", "later"])
+
     def test_updates_names_changed_modules(self):
         def ws(function, **params):
             if function == "core_course_get_updates_since":
