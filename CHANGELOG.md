@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.14.1](https://github.com/zyx1121/nycu/compare/v0.14.0...v0.14.1) (2026-12-11)
+
+
+### Bug fixes
+
+* **e3:** report an E3 mail send as sent only on a known success page ([#43](https://github.com/zyx1121/nycu/issues/43)) ([243fea5](https://github.com/zyx1121/nycu/commit/243fea53cf03847386bc0567b18458dea67dd190))
+* never overwrite a tuition download, and remove the old part-time agent ([#47](https://github.com/zyx1121/nycu/issues/47)) ([9ddaf8d](https://github.com/zyx1121/nycu/commit/9ddaf8da0a4a4c3343daaea3ef8ab6904ef2884b))
+* **policyhub:** validate attachments before creating a suggestion and report partial upload failures ([#45](https://github.com/zyx1121/nycu/issues/45)) ([8109cc0](https://github.com/zyx1121/nycu/commit/8109cc0e4643d259dc14b8fae88639529bdb3a52))
+* report an unknown outcome when the leave submit fails after the POST ([#44](https://github.com/zyx1121/nycu/issues/44)) ([b5bc6af](https://github.com/zyx1121/nycu/commit/b5bc6af052b8e6d5955b0cf51779ed09e357984a))
+
 ## [0.14.0](https://github.com/zyx1121/nycu/compare/v0.13.1...v0.14.0) (2026-12-11)
 
 
