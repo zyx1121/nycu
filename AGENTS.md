@@ -5,6 +5,8 @@ An MCP server published to npm as `@zyx1121/nycu` and shipped as a Claude Code a
 ## Rules
 
 - A tool that writes (attendance, logout) needs `confirm=true`, and attendance tools also take `dry_run`. Keep both.
+- A tool that writes to a campus system (leave apply and withdraw, and later course selection and forms) returns a preview unless `confirm=true`. List it in `PREVIEW_FIRST` in `tests/registry.test.ts`, and add a gate test with a fake opener that proves the submit request is never sent without confirm.
+- Test campus writes live only up to the preview. A real submit needs the owner's approval first; until then the tool description and README say it is untested.
 - Never pass a password or a TOTP secret through an MCP tool. Scripts read them through `secret()` in `lib/_nycu_portal.py`: first the store `nycu init` writes (`lib/_store.py`), then the older Keychain items and kilo secrets store.
 - Never print a token, a token URL or a password in tool output, errors or logs.
 - Keep tool names, parameters and output schemas stable. A change to any of them is a breaking change.

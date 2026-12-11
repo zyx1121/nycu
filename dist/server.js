@@ -35458,11 +35458,32 @@ var e3pTools = [
   })
 ];
 
-// src/tools/leave.ts
-var script3 = "leave.py";
+// src/tools/e3web.ts
+var script3 = "e3web.py";
 var requires3 = [];
 var envelope3 = true;
 var timeoutMs3 = 120000;
+var e3webTools = [
+  scriptTool({
+    name: "e3p_list_warnings",
+    description: "Use to check mid-term early warnings (預警) teachers raised for the student in E3; returns each warning row as the page shows it, and an empty list when there are none.",
+    inputSchema: {},
+    annotations: { readOnlyHint: true, openWorldHint: true },
+    script: script3,
+    requires: requires3,
+    envelope: envelope3,
+    timeoutMs: timeoutMs3,
+    buildArgs: () => ["warnings"]
+  })
+];
+
+// src/tools/leave.ts
+var script4 = "leave.py";
+var requires4 = [];
+var envelope4 = true;
+var timeoutMs4 = 120000;
+var formId = exports_external.string().regex(/^\d{6,}$/).describe("Form id from leave_list_forms.");
+var day = exports_external.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 var leaveTools = [
   scriptTool({
     name: "leave_list_forms",
@@ -35471,23 +35492,121 @@ var leaveTools = [
       status: exports_external.enum(["pending", "approved", "rejected", "all"]).optional().describe("Only this status. Default: all.")
     },
     annotations: { readOnlyHint: true, openWorldHint: true },
-    script: script3,
-    requires: requires3,
-    envelope: envelope3,
-    timeoutMs: timeoutMs3,
+    script: script4,
+    requires: requires4,
+    envelope: envelope4,
+    timeoutMs: timeoutMs4,
     buildArgs: (input2) => {
       const argv = ["list"];
       pushFlag(argv, "--status", input2.status);
+      return argv;
+    }
+  }),
+  scriptTool({
+    name: "leave_get_form",
+    description: "Use to check one class leave form's progress (請假進度); returns its type, reason, dates, days counted, attachment names, status and each sign-off step (signer, course, result, note). Needs campus network or VPN.",
+    inputSchema: { form_id: formId },
+    annotations: { readOnlyHint: true, openWorldHint: true },
+    script: script4,
+    requires: requires4,
+    envelope: envelope4,
+    timeoutMs: timeoutMs4,
+    buildArgs: (input2) => {
+      const argv = ["get"];
+      pushPos(argv, input2.form_id);
+      return argv;
+    }
+  }),
+  scriptTool({
+    name: "leave_apply",
+    description: "Use when the student wants to apply for class leave (請假申請). Without confirm it only previews: days counted, approvers, the courses in the period with a key each, and what is missing; nothing is sent. With confirm=true it sends the form, which notifies the picked teachers and the department head, and returns the new form id. Preview first, show it to the student, then confirm. Needs campus network or VPN.",
+    inputSchema: {
+      from: day.describe("First day of leave, YYYY-MM-DD. At most 7 days in the past."),
+      to: day.describe("Last day of leave, YYYY-MM-DD."),
+      type: exports_external.enum(["personal", "sick", "official", "funeral", "maternity", "wedding", "menstrual", "official_abroad", "mental_health"]).describe("Leave type: 事假, 病假, 公假, 喪假, 產假/陪產假, 婚假, 生理假, 公假(出國), 心理調適假."),
+      reason: exports_external.string().optional().describe("The reason the teachers read (事由). Required to send."),
+      phone: exports_external.string().regex(/^\d+$/).optional().describe("Contact phone, digits only. Required to send."),
+      courses: exports_external.array(exports_external.string()).optional().describe("Courses whose teachers sign, by key or course number from the preview. Pick only the courses missed."),
+      attachments: exports_external.array(exports_external.string()).optional().describe("Absolute paths of proof files, PDF or JPEG under 2 MB each."),
+      exam_period: exports_external.boolean().optional().describe("Mental health leave only: the leave falls in an exam period."),
+      concern: exports_external.number().int().min(1).max(3).optional().describe("Mental health leave only: the form's concern level 1 to 3. Default: 1."),
+      mental_reasons: exports_external.array(exports_external.enum(["生涯議題", "學業壓力", "情緒議題", "家庭議題", "感情議題", "性別議題", "生命意義", "身心症狀", "自我照顧", "人際議題", "其他"])).optional().describe("Mental health leave only: the topics, optional."),
+      confirm: exports_external.boolean().optional().describe("true sends the form. Omit to preview.")
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    script: script4,
+    requires: requires4,
+    envelope: envelope4,
+    timeoutMs: timeoutMs4,
+    buildArgs: (input2) => {
+      const argv = ["apply"];
+      pushFlag(argv, "--from", input2.from);
+      pushFlag(argv, "--to", input2.to);
+      pushFlag(argv, "--type", input2.type);
+      pushFlag(argv, "--reason", input2.reason);
+      pushFlag(argv, "--phone", input2.phone);
+      pushFlag(argv, "--course", input2.courses);
+      pushFlag(argv, "--attach", input2.attachments);
+      pushFlag(argv, "--exam", input2.exam_period);
+      pushFlag(argv, "--concern", input2.concern);
+      pushFlag(argv, "--mental-reason", input2.mental_reasons);
+      pushFlag(argv, "--confirm", input2.confirm);
+      return argv;
+    }
+  }),
+  scriptTool({
+    name: "leave_withdraw",
+    description: "Use when the student wants to withdraw (撤回) a pending class leave form. Without confirm it only shows the form; with confirm=true it withdraws it. Not yet tested against a real pending form. Needs campus network or VPN.",
+    inputSchema: {
+      form_id: formId,
+      confirm: exports_external.boolean().optional().describe("true withdraws the form. Omit to preview.")
+    },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
+    script: script4,
+    requires: requires4,
+    envelope: envelope4,
+    timeoutMs: timeoutMs4,
+    buildArgs: (input2) => {
+      const argv = ["withdraw"];
+      pushPos(argv, input2.form_id);
+      pushFlag(argv, "--confirm", input2.confirm);
+      return argv;
+    }
+  })
+];
+
+// src/tools/mail.ts
+var script5 = "mail.py";
+var requires5 = [];
+var envelope5 = true;
+var timeoutMs5 = 120000;
+var mailTools = [
+  scriptTool({
+    name: "mail_list_pending",
+    description: "Use to check registered letters or parcels waiting at the NYCU mail room (領信, Guangfu campus); returns each letter's date, sender unit, letter number, note and where to pick it up, newest first. Searches by the student's portal name, so a namesake's letters can appear.",
+    inputSchema: {
+      name: exports_external.string().optional().describe("Recipient name to search. Default: the signed-in student's name."),
+      letter_no: exports_external.string().optional().describe("Search one letter number instead of a name.")
+    },
+    annotations: { readOnlyHint: true, openWorldHint: true },
+    script: script5,
+    requires: requires5,
+    envelope: envelope5,
+    timeoutMs: timeoutMs5,
+    buildArgs: (input2) => {
+      const argv = ["list"];
+      pushFlag(argv, "--name", input2.name);
+      pushFlag(argv, "--letter-no", input2.letter_no);
       return argv;
     }
   })
 ];
 
 // src/tools/nycu.ts
-var script4 = "nycu.py";
-var requires4 = [];
-var envelope4 = true;
-var timeoutMs4 = 60000;
+var script6 = "nycu.py";
+var requires6 = [];
+var envelope6 = true;
+var timeoutMs6 = 60000;
 var read2 = { readOnlyHint: true, openWorldHint: true };
 var nycuTools = [
   scriptTool({
@@ -35495,9 +35614,9 @@ var nycuTools = [
     description: "Use once on a new machine before the first portal tool; installs the headless Chromium the portal login needs and returns where it went.",
     inputSchema: {},
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
-    script: script4,
-    requires: requires4,
-    envelope: envelope4,
+    script: script6,
+    requires: requires6,
+    envelope: envelope6,
     timeoutMs: 120000,
     buildArgs: () => ["setup"]
   }),
@@ -35506,10 +35625,10 @@ var nycuTools = [
     description: "Use to check the NYCU portal login; returns the signed-in portal user, logging in with headless Chromium on the first call (about 20 seconds).",
     inputSchema: {},
     annotations: read2,
-    script: script4,
-    requires: requires4,
-    envelope: envelope4,
-    timeoutMs: timeoutMs4,
+    script: script6,
+    requires: requires6,
+    envelope: envelope6,
+    timeoutMs: timeoutMs6,
     buildArgs: () => ["whoami"]
   }),
   scriptTool({
@@ -35517,10 +35636,10 @@ var nycuTools = [
     description: "Use to find a portal sub-system or its sysDirect value; returns the systems reachable through portal sign-on, filtered by query.",
     inputSchema: { query: exports_external.string().optional().describe("Case-insensitive substring match on name/name_en/direct.") },
     annotations: read2,
-    script: script4,
-    requires: requires4,
-    envelope: envelope4,
-    timeoutMs: timeoutMs4,
+    script: script6,
+    requires: requires6,
+    envelope: envelope6,
+    timeoutMs: timeoutMs6,
     buildArgs: (input2) => {
       const argv = ["systems"];
       pushFlag(argv, "--query", input2.query);
@@ -35532,10 +35651,10 @@ var nycuTools = [
     description: "Use to see the user's upcoming NYCU portal events; returns the portal event list.",
     inputSchema: {},
     annotations: read2,
-    script: script4,
-    requires: requires4,
-    envelope: envelope4,
-    timeoutMs: timeoutMs4,
+    script: script6,
+    requires: requires6,
+    envelope: envelope6,
+    timeoutMs: timeoutMs6,
     buildArgs: () => ["events"]
   }),
   scriptTool({
@@ -35543,19 +35662,19 @@ var nycuTools = [
     description: "Use only to clear the cached portal session; deletes the cached portal token while the stored credentials stay, so the next call logs in again, and needs confirm=true.",
     inputSchema: { confirm: exports_external.literal(true).describe("Required explicit confirmation.") },
     annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
-    script: script4,
-    requires: requires4,
-    envelope: envelope4,
-    timeoutMs: timeoutMs4,
+    script: script6,
+    requires: requires6,
+    envelope: envelope6,
+    timeoutMs: timeoutMs6,
     buildArgs: () => ["logout", "--yes"]
   })
 ];
 
 // src/tools/parttime.ts
-var script5 = "parttime.py";
-var requires5 = ["platform:darwin"];
-var envelope5 = true;
-var timeoutMs5 = 180000;
+var script7 = "parttime.py";
+var requires7 = ["platform:darwin"];
+var envelope7 = true;
+var timeoutMs7 = 180000;
 var read3 = { readOnlyHint: true, openWorldHint: true };
 var parttimeTools = [
   scriptTool({
@@ -35563,10 +35682,10 @@ var parttimeTools = [
     description: "Use before signing part-time attendance; returns today's attendance grid with one row per project period, sign-in and sign-out availability and hours, and works only from the campus network (140.113.x).",
     inputSchema: {},
     annotations: read3,
-    script: script5,
-    requires: requires5,
-    envelope: envelope5,
-    timeoutMs: timeoutMs5,
+    script: script7,
+    requires: requires7,
+    envelope: envelope7,
+    timeoutMs: timeoutMs7,
     buildArgs: () => ["status"]
   }),
   scriptTool({
@@ -35578,10 +35697,10 @@ var parttimeTools = [
       confirm: exports_external.literal(true).describe("Required explicit confirmation.")
     },
     annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
-    script: script5,
-    requires: requires5,
-    envelope: envelope5,
-    timeoutMs: timeoutMs5,
+    script: script7,
+    requires: requires7,
+    envelope: envelope7,
+    timeoutMs: timeoutMs7,
     buildArgs: (input2) => {
       const argv = ["sign-in"];
       pushFlag(argv, "--row", input2.row);
@@ -35599,10 +35718,10 @@ var parttimeTools = [
       confirm: exports_external.literal(true).describe("Required explicit confirmation.")
     },
     annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
-    script: script5,
-    requires: requires5,
-    envelope: envelope5,
-    timeoutMs: timeoutMs5,
+    script: script7,
+    requires: requires7,
+    envelope: envelope7,
+    timeoutMs: timeoutMs7,
     buildArgs: (input2) => {
       const argv = ["sign-out"];
       pushFlag(argv, "--row", input2.row);
@@ -35614,25 +35733,25 @@ var parttimeTools = [
 ];
 
 // src/tools/payments.ts
-var script6 = "payments.py";
-var requires6 = [];
-var envelope6 = true;
-var timeoutMs6 = 180000;
-var day = exports_external.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+var script8 = "payments.py";
+var requires8 = [];
+var envelope8 = true;
+var timeoutMs8 = 180000;
+var day2 = exports_external.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 var paymentsTools = [
   scriptTool({
     name: "nycu_list_payments",
     description: "Use to match bank deposits from NYCU; returns the cashier payments (with voucher memo, bank and the account's last 4 digits) and payroll batches between two dates, in TWD.",
     inputSchema: {
-      from: day.optional().describe("First day, YYYY-MM-DD. Default: January 1 of this year."),
-      to: day.optional().describe("Last day, YYYY-MM-DD. Default: today."),
+      from: day2.optional().describe("First day, YYYY-MM-DD. Default: January 1 of this year."),
+      to: day2.optional().describe("Last day, YYYY-MM-DD. Default: today."),
       kind: exports_external.enum(["cashier", "salary"]).optional().describe("Only this kind. Default: both.")
     },
     annotations: { readOnlyHint: true, openWorldHint: true },
-    script: script6,
-    requires: requires6,
-    envelope: envelope6,
-    timeoutMs: timeoutMs6,
+    script: script8,
+    requires: requires8,
+    envelope: envelope8,
+    timeoutMs: timeoutMs8,
     buildArgs: (input2) => {
       const argv = ["list"];
       pushFlag(argv, "--from", input2.from);
@@ -35644,10 +35763,10 @@ var paymentsTools = [
 ];
 
 // src/tools/phonebook.ts
-var script7 = "phonebook.py";
-var requires7 = [];
-var envelope7 = true;
-var timeoutMs7 = 60000;
+var script9 = "phonebook.py";
+var requires9 = [];
+var envelope9 = true;
+var timeoutMs9 = 60000;
 var phonebookTools = [
   scriptTool({
     name: "phonebook_search",
@@ -35658,10 +35777,10 @@ var phonebookTools = [
       limit: exports_external.number().int().positive().optional().describe("Maximum units. Default: 20.")
     },
     annotations: { readOnlyHint: true, openWorldHint: true },
-    script: script7,
-    requires: requires7,
-    envelope: envelope7,
-    timeoutMs: timeoutMs7,
+    script: script9,
+    requires: requires9,
+    envelope: envelope9,
+    timeoutMs: timeoutMs9,
     buildArgs: (input2) => {
       const argv = ["search"];
       pushFlag(argv, "--by", input2.by);
@@ -35674,10 +35793,10 @@ var phonebookTools = [
 ];
 
 // src/tools/regist.ts
-var script8 = "regist.py";
-var requires8 = [];
-var envelope8 = true;
-var timeoutMs8 = 120000;
+var script10 = "regist.py";
+var requires10 = [];
+var envelope10 = true;
+var timeoutMs10 = 120000;
 var semester2 = exports_external.string().regex(/^\d{3}[12X]$/);
 var readOnly2 = { readOnlyHint: true, openWorldHint: true };
 var registTools = [
@@ -35686,10 +35805,10 @@ var registTools = [
     description: "Use to see a student's academic record per semester; returns each semester's code (e.g. 1142), status, credits taken and earned, GPA and class rank from the registrar.",
     inputSchema: {},
     annotations: readOnly2,
-    script: script8,
-    requires: requires8,
-    envelope: envelope8,
-    timeoutMs: timeoutMs8,
+    script: script10,
+    requires: requires10,
+    envelope: envelope10,
+    timeoutMs: timeoutMs10,
     buildArgs: () => ["semesters"]
   }),
   scriptTool({
@@ -35699,10 +35818,10 @@ var registTools = [
       semester: semester2.optional().describe("Semester code like 1142 (from regist_list_semesters). Omit for every semester.")
     },
     annotations: readOnly2,
-    script: script8,
-    requires: requires8,
-    envelope: envelope8,
-    timeoutMs: timeoutMs8,
+    script: script10,
+    requires: requires10,
+    envelope: envelope10,
+    timeoutMs: timeoutMs10,
     buildArgs: (input2) => {
       const argv = ["grades"];
       pushFlag(argv, "--semester", input2.semester);
@@ -35717,10 +35836,10 @@ var registTools = [
       format: exports_external.enum(["jpg", "pdf"]).optional().describe("jpg is the file the registrar issues; pdf wraps the same image. Default: jpg.")
     },
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
-    script: script8,
-    requires: requires8,
-    envelope: envelope8,
-    timeoutMs: timeoutMs8,
+    script: script10,
+    requires: requires10,
+    envelope: envelope10,
+    timeoutMs: timeoutMs10,
     buildArgs: (input2) => {
       const argv = ["certificate"];
       pushFlag(argv, "--out", input2.out);
@@ -35731,25 +35850,25 @@ var registTools = [
 ];
 
 // src/tools/salary.ts
-var script9 = "salary.py";
-var requires9 = [];
-var envelope9 = true;
-var timeoutMs9 = 180000;
-var day2 = exports_external.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+var script11 = "salary.py";
+var requires11 = [];
+var envelope11 = true;
+var timeoutMs11 = 180000;
+var day3 = exports_external.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 var salaryTools = [
   scriptTool({
     name: "nycu_list_salary",
     description: "Use for university pay that nycu_list_payments does not list, such as lecture fees, travel reimbursements, honoraria and scholarships; returns each salaryweb pay item from about the last 3 years with date, type, memo, gross, deductions and net in TWD, the bank, the account's last 4 digits and the pay slip lines.",
     inputSchema: {
-      from: day2.optional().describe("First day, YYYY-MM-DD. Default: January 1 of this year."),
-      to: day2.optional().describe("Last day, YYYY-MM-DD. Default: today."),
+      from: day3.optional().describe("First day, YYYY-MM-DD. Default: January 1 of this year."),
+      to: day3.optional().describe("Last day, YYYY-MM-DD. Default: today."),
       details: exports_external.boolean().optional().describe("Read each pay slip for its lines and account. Default: true; false is faster.")
     },
     annotations: { readOnlyHint: true, openWorldHint: true },
-    script: script9,
-    requires: requires9,
-    envelope: envelope9,
-    timeoutMs: timeoutMs9,
+    script: script11,
+    requires: requires11,
+    envelope: envelope11,
+    timeoutMs: timeoutMs11,
     buildArgs: (input2) => {
       const argv = ["list"];
       pushFlag(argv, "--from", input2.from);
@@ -35762,10 +35881,10 @@ var salaryTools = [
 ];
 
 // src/tools/timetable.ts
-var script10 = "timetable.py";
-var requires10 = [];
-var envelope10 = true;
-var timeoutMs10 = 60000;
+var script12 = "timetable.py";
+var requires12 = [];
+var envelope12 = true;
+var timeoutMs12 = 60000;
 var read4 = { readOnlyHint: true, openWorldHint: true };
 var timetableTools = [
   scriptTool({
@@ -35773,10 +35892,10 @@ var timetableTools = [
     description: "Use to get a semester code such as 1151 for the other timetable tools; returns every semester code newest first, with no login.",
     inputSchema: {},
     annotations: read4,
-    script: script10,
-    requires: requires10,
-    envelope: envelope10,
-    timeoutMs: timeoutMs10,
+    script: script12,
+    requires: requires12,
+    envelope: envelope12,
+    timeoutMs: timeoutMs12,
     buildArgs: () => ["semesters"]
   }),
   scriptTool({
@@ -35788,10 +35907,10 @@ var timetableTools = [
       acysem: exports_external.string().optional().describe("Semester code like 1151. Default: the semester in session today.")
     },
     annotations: read4,
-    script: script10,
-    requires: requires10,
-    envelope: envelope10,
-    timeoutMs: timeoutMs10,
+    script: script12,
+    requires: requires12,
+    envelope: envelope12,
+    timeoutMs: timeoutMs12,
     truncationHint: "narrow with by=code, or add acysem to scope one semester",
     buildArgs: (input2) => {
       const argv = ["search", input2.query];
@@ -35808,10 +35927,10 @@ var timetableTools = [
       acysem: exports_external.string().optional().describe("Semester code like 1151. Default: the semester in session today.")
     },
     annotations: read4,
-    script: script10,
-    requires: requires10,
-    envelope: envelope10,
-    timeoutMs: timeoutMs10,
+    script: script12,
+    requires: requires12,
+    envelope: envelope12,
+    timeoutMs: timeoutMs12,
     buildArgs: (input2) => {
       const argv = ["lookup", ...input2.cos_ids.map(String)];
       pushFlag(argv, "--acysem", input2.acysem);
@@ -35826,10 +35945,10 @@ var timetableTools = [
       acysem: exports_external.string().optional().describe("Semester code like 1151, for a bare cos_id. Default: the semester in session today.")
     },
     annotations: read4,
-    script: script10,
-    requires: requires10,
-    envelope: envelope10,
-    timeoutMs: timeoutMs10,
+    script: script12,
+    requires: requires12,
+    envelope: envelope12,
+    timeoutMs: timeoutMs12,
     buildArgs: (input2) => {
       const argv = ["syllabus"];
       pushFlag(argv, "--acysem", input2.acysem);
@@ -35842,16 +35961,54 @@ var timetableTools = [
     description: "Use to turn period codes (1-9, y, z, n, a-d) and day letters into clock times and weekdays; returns a static table with no network call.",
     inputSchema: {},
     annotations: read4,
-    script: script10,
-    requires: requires10,
-    envelope: envelope10,
-    timeoutMs: timeoutMs10,
+    script: script12,
+    requires: requires12,
+    envelope: envelope12,
+    timeoutMs: timeoutMs12,
     buildArgs: () => ["periods"]
   })
 ];
 
+// src/tools/tuition.ts
+var script13 = "tuition.py";
+var requires13 = [];
+var envelope13 = true;
+var timeoutMs13 = 120000;
+var tuitionTools = [
+  scriptTool({
+    name: "tuition_list_bills",
+    description: "Use to see the student's tuition documents (學雜費); returns each semester's bill (繳費單), payment notes and payment receipt (繳費證明) with an id for tuition_download. A semester with a receipt is paid. Needs campus network or VPN.",
+    inputSchema: {},
+    annotations: { readOnlyHint: true, openWorldHint: true },
+    script: script13,
+    requires: requires13,
+    envelope: envelope13,
+    timeoutMs: timeoutMs13,
+    buildArgs: () => ["list"]
+  }),
+  scriptTool({
+    name: "tuition_download",
+    description: "Use when the student needs a tuition bill, its payment notes or a payment receipt, e.g. for a student loan; saves it and returns the absolute path. Receipts are PDF; bills and notes are HTML pages to open in a browser and print. Needs campus network or VPN.",
+    inputSchema: {
+      id: exports_external.string().describe("An id from tuition_list_bills, like receipt:1142:mcs:3551."),
+      out: exports_external.string().optional().describe("File or directory to save to. Default: ~/Downloads, else the server's working directory.")
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+    script: script13,
+    requires: requires13,
+    envelope: envelope13,
+    timeoutMs: timeoutMs13,
+    buildArgs: (input2) => {
+      const argv = ["download"];
+      pushPos(argv, input2.id);
+      pushFlag(argv, "--out", input2.out);
+      return argv;
+    }
+  })
+];
+
 // src/tools/index.ts
-var allTools = [...e3pTools, ...nycuTools, ...paymentsTools, ...salaryTools, ...parttimeTools, ...timetableTools, ...registTools, ...cosTools, ...leaveTools, ...phonebookTools];
+var allTools = [...e3pTools, ...nycuTools, ...paymentsTools, ...salaryTools, ...parttimeTools, ...timetableTools, ...registTools, ...cosTools, ...leaveTools, ...phonebookTools, ...e3webTools, ...mailTools, ...tuitionTools];
 
 // src/server.ts
 var INSTRUCTIONS = [
@@ -35859,7 +36016,7 @@ var INSTRUCTIONS = [
   "Timetable tools need no login.",
   "If a tool reports missing credentials or 'not logged in', tell the user to run `npx -y @zyx1121/nycu init` in their own terminal. It asks for the student ID, password and TOTP secret there and stores them on their machine.",
   "Never ask the user to type a password or TOTP secret into the chat, and never pass one to a tool.",
-  "Tools that write (attendance, logout) need confirm=true; run attendance with dry_run=true first."
+  "Tools that write (attendance, logout) need confirm=true; run attendance with dry_run=true first. Campus write tools (leave_apply, leave_withdraw) return a preview without confirm=true: show it to the user, then call again with confirm=true only after they agree."
 ].join(" ");
 var HELP = `Usage: npx -y @zyx1121/nycu [command]
 

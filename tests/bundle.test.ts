@@ -17,7 +17,7 @@ for (const [runtime, command] of runtimes) for (const platform of ["darwin", "li
       await client.connect(new StdioClientTransport({ command, args: [join(temp, "dist/server.js")], cwd: temp, env, stderr: "pipe" }));
       expect(client.getInstructions()).toContain("npx -y @zyx1121/nycu init");
       const listed = await client.listTools();
-      expect(listed.tools).toHaveLength(platform === "darwin" ? 39 : 36);
+      expect(listed.tools).toHaveLength(platform === "darwin" ? 46 : 43);
       const result = await client.callTool({ name: "timetable_get_periods", arguments: {} });
       expect(result.isError).not.toBe(true);
       expect((result.structuredContent as {data: {days: Record<string,string>}}).data.days.M).toBe("Mon");
