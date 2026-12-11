@@ -19,7 +19,7 @@ $ timetable_list_semesters
 {"data": ["1152", "1151", "114X", "1142", "1141", ...], "metadata": {"count": 83}}
 ```
 
-NYCU (陽明交大) students juggle E3, the course timetable, the portal and several campus systems. This MCP server gives Claude, Codex, VS Code and Cursor 65 tools for them, and your password and TOTP secret never leave your machine.
+NYCU (陽明交大) students juggle E3, the course timetable, the portal and several campus systems. This MCP server gives Claude, Codex, VS Code and Cursor 72 tools for them, and your password and TOTP secret never leave your machine.
 
 ## Features
 
@@ -32,6 +32,8 @@ NYCU (陽明交大) students juggle E3, the course timetable, the portal and sev
 - **Searches the library**: books, theses and articles with shelf and availability, with no login, plus your loans, holds and fines (2 tools).
 - **Sends suggestions to the university**: lists yours and their handling, and submits a new one after a preview (4 tools).
 - **Checks thesis submission**: progress through the 9 steps, rejections and the file log (1 tool).
+- **Finds free classrooms**: room groups per campus, rooms free for a slot, and your bookings (3 tools).
+- **Reads student affairs**: conduct score with rewards and penalties, financial aid windows and applications, graduation requirements, and the digital student ID (4 tools).
 - **Checks the mail room**: registered letters and parcels waiting for you (1 tool).
 - **Gets tuition documents**: bills, payment notes and payment receipts (2 tools).
 - **Searches the phone directory**: units and staff with their extensions, with no login (1 tool).
@@ -120,6 +122,8 @@ Install the NYCU MCP server (npm package @zyx1121/nycu) on your VM and use it fo
 | Library | `library_search`, `library_get_account` | nothing for search, init for the account |
 | Suggestions | `policyhub_list_suggestions`, `policyhub_get_suggestion`, `policyhub_list_announcements`, `policyhub_submit_suggestion` | init |
 | Thesis | `thesis_get_status` | init |
+| Classrooms | `classroom_list_campuses`, `classroom_find_free`, `classroom_list_bookings` | init |
+| Student affairs | `saoffice_get_conduct`, `saoffice_list_aid`, `eportfolio_get_portfolio`, `dsid_get_card` | init |
 | Mail room | `mail_list_pending` | init |
 | Tuition | `tuition_list_bills`, `tuition_download` | init and the campus network or VPN |
 | Phone directory | `phonebook_search` | nothing |
@@ -181,7 +185,7 @@ Issues and pull requests are welcome, including support for more NYCU systems. R
 
 Facts for coding agents and LLM tools. The rules for changing the code are in [AGENTS.md](AGENTS.md).
 
-- **Summary**: MCP server with 65 tools for NYCU E3, the public timetable, the portal, the registrar, course selection and course surveys, class leave, E3 early warnings and mail, the library, suggestions to the university, thesis submission, the mail room, tuition, the phone directory, part-time attendance, university payments and the salary system.
+- **Summary**: MCP server with 72 tools for NYCU E3, the public timetable, the portal, the registrar, course selection and course surveys, class leave, E3 early warnings and mail, the library, suggestions to the university, thesis submission, classroom booking, conduct, financial aid, the learning portfolio, the digital student ID, the mail room, tuition, the phone directory, part-time attendance, university payments and the salary system.
 - **Type**: mcp
 - **Interfaces**: MCP `nycu` (stdio, `npx -y @zyx1121/nycu`); CLI `nycu init`, `nycu login e3`, `nycu reset`, `nycu parttime`
 - **Install**: `claude mcp add --scope user --transport stdio nycu -- npx -y @zyx1121/nycu`
