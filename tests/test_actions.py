@@ -223,6 +223,38 @@ out, code = run(policyhub.submit, subject="s", description="d", attach=[], confi
 check("policyhub submit: preview never signs in or sends", code == 0 and out["data"]["sent"] is False)
 out, code = run(policyhub.submit, subject=" ", description="d", attach=[], confirm=True)
 check("policyhub submit: empty subject blocks confirm", code == 0 and out["data"]["sent"] is False and out["data"]["blocked"] == ["subject is empty"])
+out, code = run(policyhub.submit, subject="s", description="d", attach=["/nonexistent/x.pdf"], confirm=True)
+check("policyhub submit: missing attachment fails before sign-in", code != 0)
+import tempfile
+with tempfile.TemporaryDirectory() as td:
+    bad = Path(td) / "run.exe"
+    bad.write_bytes(b"x")
+    empty = Path(td) / "e.pdf"
+    empty.write_bytes(b"")
+    big = Path(td) / "big.pdf"
+    big.write_bytes(b"x" * (policyhub.MAX_ATTACHMENT_BYTES + 1))
+    out, code = run(policyhub.submit, subject="s", description="d", attach=[str(bad), str(empty), str(big)], confirm=True)
+    check("policyhub submit: bad type, empty and oversize attachments block before create", code == 0 and out["data"]["sent"] is False and len(out["data"]["blocked"]) == 3)
+
+    good1, good2 = Path(td) / "a.pdf", Path(td) / "b.pdf"
+    good1.write_bytes(b"x")
+    good2.write_bytes(b"y")
+    calls: list[str] = []
+
+    class FlakyHub:
+        def call(self, path, body=None, raw=None, soft=False):
+            calls.append(path)
+            if path == "/api/suggestions":
+                return {"uid": "u-123"}
+            if len(calls) == 2:
+                raise policyhub.CallError("policyhub refused the request", "HTTP 413")
+            return None
+
+    policyhub.Hub = FlakyHub
+    out, code = run(policyhub.submit, subject="s", description="d", attach=[str(good1), str(good2)], confirm=True)
+    res = out["data"].get("attachment_results") or []
+    check("policyhub submit: failed upload still reports sent and uid, and goes on", code == 0 and out["data"]["sent"] is True and out["data"]["uid"] == "u-123"
+          and [r["uploaded"] for r in res] == [False, True] and "do NOT send it again" in out["data"]["next"] and calls.count("/api/suggestions") == 1)
 policyhub.Hub = real_hub
 
 # ── campus life ──

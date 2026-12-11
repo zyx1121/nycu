@@ -40,6 +40,19 @@ app = typer.Typer(rich_markup_mode=None, no_args_is_help=True, add_completion=Fa
 console = Console()
 
 BASE = "https://policyhub.nycu.edu.tw"
+# Decision: the site publishes no limits, so stay conservative. A file over the size cap or outside
+# the usual document, image and archive types is rejected before anything is created.
+MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
+ATTACHMENT_SUFFIXES = {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".odt", ".ods", ".odp", ".txt", ".csv", ".rtf",
+                       ".png", ".jpg", ".jpeg", ".gif", ".webp", ".zip", ".7z"}
+
+
+class CallError(Exception):
+    """A Hub.call failure that the caller handles itself (soft=True)."""
+
+    def __init__(self, message: str, why: str) -> None:
+        super().__init__(message)
+        self.message, self.why = message, why
 
 
 class Hub:
@@ -53,7 +66,7 @@ class Hub:
             fail("policyhub sign-in failed", why="the relay gave no sign-in code", hint="try again later")
         self.call("/api/auth/exchange", {"code": code.group(1)})
 
-    def call(self, path: str, body: Any = None, raw: Optional[tuple[bytes, str]] = None) -> Any:
+    def call(self, path: str, body: Any = None, raw: Optional[tuple[bytes, str]] = None, soft: bool = False) -> Any:
         headers = {"User-Agent": "Mozilla/5.0", "Accept": "application/json"}
         data = None
         if raw is not None:
@@ -64,8 +77,13 @@ class Hub:
             with self.opener.open(Request(BASE + path, data=data, headers=headers), timeout=60) as r:
                 text = r.read().decode("utf-8", errors="replace")
         except HTTPError as e:
-            fail("policyhub refused the request", why=f"{path}: HTTP {e.code} {e.read().decode('utf-8', 'replace')[:150]}", hint="check the id")
-        except URLError as e:
+            why = f"{path}: HTTP {e.code} {e.read().decode('utf-8', 'replace')[:150]}"
+            if soft:
+                raise CallError("policyhub refused the request", why) from None
+            fail("policyhub refused the request", why=why, hint="check the id")
+        except (URLError, OSError) as e:
+            if soft:
+                raise CallError("policyhub did not answer", str(e)) from None
             fail("policyhub did not answer", why=str(e), hint="try again later")
         try:
             return json.loads(text) if text.strip() else None
@@ -111,6 +129,21 @@ def announcements() -> None:
     emit(data, {"count": len(data)})
 
 
+def attachment_problem(f: _Path) -> Optional[str]:
+    """Why this file cannot be uploaded, or None. Checked before the suggestion is created."""
+    if f.suffix.lower() not in ATTACHMENT_SUFFIXES:
+        return f"{f.name}: type {f.suffix or '(none)'} is not allowed"
+    try:
+        size = f.stat().st_size
+    except OSError as e:
+        return f"{f.name}: cannot read ({e.strerror})"
+    if size == 0:
+        return f"{f.name}: file is empty"
+    if size > MAX_ATTACHMENT_BYTES:
+        return f"{f.name}: {size // 1024} KB is over the {MAX_ATTACHMENT_BYTES // 1024 // 1024} MB limit"
+    return None
+
+
 def multipart(path: _Path) -> tuple[bytes, str]:
     boundary = "----nycu" + uuid.uuid4().hex
     kind = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
@@ -132,6 +165,7 @@ def submit(
             fail("attachment not found", why=str(f), hint="pass an absolute path")
         files.append(f)
     blocked = [m for m, bad in (("subject is empty", not subject.strip()), ("description is empty", not description.strip())) if bad]
+    blocked += [m for m in map(attachment_problem, files) if m]
     data: dict[str, Any] = {"sent": False, "subject": subject.strip(), "description": description.strip(), "attachments": [f.name for f in files], "blocked": blocked}
     if not confirm or blocked:
         data["next"] = "fix: " + "; ".join(blocked) if blocked else "call again with confirm=true to send it; the university's offices read it and the send is final"
@@ -142,9 +176,18 @@ def submit(
     uid = (created.get("data") or created).get("uid") if isinstance(created, dict) else None
     if not uid:
         fail("policyhub did not return the new suggestion", why=str(created)[:200], hint="check policyhub_list_suggestions before sending again")
+    results: list[dict[str, Any]] = []
     for f in files:
-        h.call(f"/api/suggestions/{uid}/attachments", raw=multipart(f))
-    emit({**data, "sent": True, "blocked": [], "uid": uid}, {"confirm": True})
+        try:
+            h.call(f"/api/suggestions/{uid}/attachments", raw=multipart(f), soft=True)
+            results.append({"file": f.name, "uploaded": True})
+        except (CallError, OSError, MemoryError) as e:
+            results.append({"file": f.name, "uploaded": False, "why": getattr(e, "why", None) or str(e)})
+    failed = [r["file"] for r in results if not r["uploaded"]]
+    out: dict[str, Any] = {**data, "sent": True, "blocked": [], "uid": uid, "attachment_results": results}
+    if failed:
+        out["next"] = f"the suggestion already exists (uid {uid}); do NOT send it again. These attachments did not upload: {', '.join(failed)}. Tell the user to add them on policyhub.nycu.edu.tw"
+    emit(out, {"confirm": True})
 
 
 if __name__ == "__main__":
