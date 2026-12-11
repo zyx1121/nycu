@@ -32,6 +32,7 @@ def load(name: str):
 
 leave, mail, tuition, e3web, cos, library = load("leave"), load("mail"), load("tuition"), load("e3web"), load("cos"), load("library")
 policyhub = load("policyhub")
+classroom, saoffice, eportfolio = load("classroom"), load("saoffice"), load("eportfolio")
 failures: list[str] = []
 total = 0
 
@@ -222,6 +223,19 @@ check("policyhub submit: preview never signs in or sends", code == 0 and out["da
 out, code = run(policyhub.submit, subject=" ", description="d", attach=[], confirm=True)
 check("policyhub submit: empty subject blocks confirm", code == 0 and out["data"]["sent"] is False and out["data"]["blocked"] == ["subject is empty"])
 policyhub.Hub = real_hub
+
+# ── campus life ──
+rooms = classroom.room_rows([{"rid": "r2", "name": "B2", "resourceLocation": {"name": "Hall B"}}, {"rid": "r1", "name": "A1", "resourceLocation": {"name": "Hall A"}, "rentalPrice": 0}])
+check("classroom: rooms sorted by building", [r["room"] for r in rooms] == ["A1", "B2"] and rooms[0]["building"] == "Hall A")
+score = saoffice.score_rows([{"id": 1, "year": 114, "semester": 1, "stdCode": "x", "studentName": "x", "score": 85, "records": [{"id": 9, "reason": "r", "studentName": "x"}]}])
+check("saoffice: conduct drops identity fields", score == [{"year": 114, "semester": 1, "score": 85, "records": [{"reason": "r"}]}])
+win = saoffice.window_rows({"tuitionWaiver": [{"name": "1", "startDate": "a", "endDate": "b", "system": "tuition_waiver"}], "livingGrant": []})
+check("saoffice: aid windows", win == [{"kind": "tuition_waiver", "label": "學雜費減免", "name": "1", "start": "a", "end": "b", "system": "tuition_waiver"}])
+terms = eportfolio.term_rows([{"trm_year": "0", "trm_term": "0", "trm_gcredit": "30", "trm_ascore_gpa": "4"}, {"trm_year": "114", "trm_term": "1", "trm_gcredit": "9", "trm_ascore_gpa": "4"}])
+check("eportfolio: total row is flagged", terms[0]["total"] is True and terms[0]["year"] is None and terms[1]["year"] == "114")
+for bad in (("2026-13-40", "10:00", "11:00"), ("2026-12-14", "25:00", "26:00"), ("2026-12-14", "11:00", "10:00")):
+    out, code = run(classroom.check_slot, day=bad[0], start=bad[1], end=bad[2])
+    check(f"classroom: bad slot {bad} fails", code != 0)
 
 # ── cos writes ──
 ROW = {"acy": "115", "sem": "2", "cos_id": "500001", "cos_cname": "範例", "cos_credit": "3", "lecturers": "Teacher One", "cos_time": "M56", "num_limit": "60",

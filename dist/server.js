@@ -35133,13 +35133,112 @@ function pushBoolFlag(argv, flag, value, falseFlag) {
   }
 }
 
-// src/tools/cos.ts
-var script = "cos.py";
+// src/tools/campuslife.ts
 var requires = [];
 var envelope = true;
 var timeoutMs = 120000;
-var semester = exports_external.string().regex(/^\d{3}[12X]$/);
 var readOnly = { readOnlyHint: true, openWorldHint: true };
+var campusLifeTools = [
+  scriptTool({
+    name: "classroom_list_campuses",
+    description: "Use to see which room groups the classroom booking system (教室借用) has, one per campus, with their booking rules.",
+    inputSchema: {},
+    annotations: readOnly,
+    script: "classroom.py",
+    requires,
+    envelope,
+    timeoutMs,
+    buildArgs: () => ["campuses"]
+  }),
+  scriptTool({
+    name: "classroom_find_free",
+    description: "Use to find classrooms free to book for a time slot on one campus (教室借用); returns each free room with its building. Booking itself stays on the website.",
+    inputSchema: {
+      date: exports_external.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe("YYYY-MM-DD."),
+      from: exports_external.string().regex(/^\d{2}:\d{2}$/).describe("Start, HH:MM."),
+      to: exports_external.string().regex(/^\d{2}:\d{2}$/).describe("End, HH:MM."),
+      campus: exports_external.string().optional().describe("Part of a room group name, e.g. 光復, 陽明, 博愛. Default: 光復."),
+      building: exports_external.string().optional().describe("Part of a building name, e.g. 工程三館.")
+    },
+    annotations: readOnly,
+    script: "classroom.py",
+    requires,
+    envelope,
+    timeoutMs,
+    buildArgs: (input2) => {
+      const argv = ["free"];
+      pushFlag(argv, "--date", input2.date);
+      pushFlag(argv, "--from", input2.from);
+      pushFlag(argv, "--to", input2.to);
+      pushFlag(argv, "--campus", input2.campus);
+      pushFlag(argv, "--building", input2.building);
+      return argv;
+    }
+  }),
+  scriptTool({
+    name: "classroom_list_bookings",
+    description: "Use to check the student's classroom bookings, plus how many booking violations they have and whether booking is suspended.",
+    inputSchema: {},
+    annotations: readOnly,
+    script: "classroom.py",
+    requires,
+    envelope,
+    timeoutMs,
+    buildArgs: () => ["bookings"]
+  }),
+  scriptTool({
+    name: "saoffice_get_conduct",
+    description: "Use to check the student's conduct score (操行成績) per semester with its reward and penalty (獎懲) records.",
+    inputSchema: {},
+    annotations: readOnly,
+    script: "saoffice.py",
+    requires,
+    envelope,
+    timeoutMs,
+    buildArgs: () => ["conduct"]
+  }),
+  scriptTool({
+    name: "saoffice_list_aid",
+    description: "Use to check financial aid: the application windows for tuition waiver (學雜費減免), disadvantaged aid (弱勢助學金) and the living grant (生活助學金), and the student's applications. Applying stays on the website.",
+    inputSchema: {},
+    annotations: readOnly,
+    script: "saoffice.py",
+    requires,
+    envelope,
+    timeoutMs,
+    buildArgs: () => ["aid"]
+  }),
+  scriptTool({
+    name: "eportfolio_get_portfolio",
+    description: "Use to check graduation requirements (畢業門檻: credits, general education, language, arts, service learning), credits and GPA per term, status changes, activities and awards from the learning portfolio (學習歷程).",
+    inputSchema: {},
+    annotations: readOnly,
+    script: "eportfolio.py",
+    requires,
+    envelope,
+    timeoutMs,
+    buildArgs: () => ["portfolio"]
+  }),
+  scriptTool({
+    name: "dsid_get_card",
+    description: "Use to check whether the student has an active digital student ID (數位學生證) and their applications for one.",
+    inputSchema: {},
+    annotations: readOnly,
+    script: "eportfolio.py",
+    requires,
+    envelope,
+    timeoutMs,
+    buildArgs: () => ["student-id"]
+  })
+];
+
+// src/tools/cos.ts
+var script = "cos.py";
+var requires2 = [];
+var envelope2 = true;
+var timeoutMs2 = 120000;
+var semester = exports_external.string().regex(/^\d{3}[12X]$/);
+var readOnly2 = { readOnlyHint: true, openWorldHint: true };
 var courseId = exports_external.string().regex(/^\d{3,6}$/).describe("Course id (當期課號), e.g. 535654. Ids repeat across semesters: check the semester in the preview.");
 var confirm = exports_external.boolean().optional().describe("true sends it. Omit to preview.");
 var department = exports_external.string().optional().describe("Department or menu name to search when the course is not offered to the student's own class, e.g. 資訊工程學系.");
@@ -35149,11 +35248,11 @@ var cosTools = [
     name: "cos_get_status",
     description: "Use to check course selection (選課) timing; returns whether selection is open, the withdrawal window and limit, and the semester codes the student can view.",
     inputSchema: {},
-    annotations: readOnly,
+    annotations: readOnly2,
     script,
-    requires,
-    envelope,
-    timeoutMs,
+    requires: requires2,
+    envelope: envelope2,
+    timeoutMs: timeoutMs2,
     buildArgs: () => ["status"]
   }),
   scriptTool({
@@ -35162,11 +35261,11 @@ var cosTools = [
     inputSchema: {
       semester: semester.optional().describe("Semester code like 1151. Default: the latest the site offers.")
     },
-    annotations: readOnly,
+    annotations: readOnly2,
     script,
-    requires,
-    envelope,
-    timeoutMs,
+    requires: requires2,
+    envelope: envelope2,
+    timeoutMs: timeoutMs2,
     buildArgs: (input2) => {
       const argv = ["courses"];
       pushFlag(argv, "--semester", input2.semester);
@@ -35179,11 +35278,11 @@ var cosTools = [
     inputSchema: {
       all: exports_external.boolean().optional().describe("Include categories with no wishes. Default: false.")
     },
-    annotations: readOnly,
+    annotations: readOnly2,
     script,
-    requires,
-    envelope,
-    timeoutMs,
+    requires: requires2,
+    envelope: envelope2,
+    timeoutMs: timeoutMs2,
     buildArgs: (input2) => {
       const argv = ["wishes"];
       pushBoolFlag(argv, "--all", input2.all);
@@ -35196,11 +35295,11 @@ var cosTools = [
     inputSchema: {
       semester: semester.optional().describe("Semester code like 1151. Default: the latest the site offers.")
     },
-    annotations: readOnly,
+    annotations: readOnly2,
     script,
-    requires,
-    envelope,
-    timeoutMs,
+    requires: requires2,
+    envelope: envelope2,
+    timeoutMs: timeoutMs2,
     buildArgs: (input2) => {
       const argv = ["withdrawals"];
       pushFlag(argv, "--semester", input2.semester);
@@ -35211,11 +35310,11 @@ var cosTools = [
     name: "cos_list_planned",
     description: "Use to see the student's course plan (預排課程), the draft list the course selection site registers courses from; returns each course's semester, id, name, credits, teachers, time and seats.",
     inputSchema: {},
-    annotations: readOnly,
+    annotations: readOnly2,
     script,
-    requires,
-    envelope,
-    timeoutMs,
+    requires: requires2,
+    envelope: envelope2,
+    timeoutMs: timeoutMs2,
     buildArgs: () => ["planned"]
   }),
   scriptTool({
@@ -35224,9 +35323,9 @@ var cosTools = [
     inputSchema: { course_id: courseId, department, confirm },
     annotations: write(false),
     script,
-    requires,
-    envelope,
-    timeoutMs,
+    requires: requires2,
+    envelope: envelope2,
+    timeoutMs: timeoutMs2,
     buildArgs: (input2) => {
       const argv = ["plan"];
       pushPos(argv, input2.course_id);
@@ -35241,9 +35340,9 @@ var cosTools = [
     inputSchema: { course_id: courseId, confirm },
     annotations: write(false),
     script,
-    requires,
-    envelope,
-    timeoutMs,
+    requires: requires2,
+    envelope: envelope2,
+    timeoutMs: timeoutMs2,
     buildArgs: (input2) => {
       const argv = ["unplan"];
       pushPos(argv, input2.course_id);
@@ -35262,9 +35361,9 @@ var cosTools = [
     },
     annotations: write(false),
     script,
-    requires,
-    envelope,
-    timeoutMs,
+    requires: requires2,
+    envelope: envelope2,
+    timeoutMs: timeoutMs2,
     buildArgs: (input2) => {
       const argv = ["add"];
       pushPos(argv, input2.course_id);
@@ -35280,9 +35379,9 @@ var cosTools = [
     inputSchema: { course_id: courseId, confirm },
     annotations: write(true),
     script,
-    requires,
-    envelope,
-    timeoutMs,
+    requires: requires2,
+    envelope: envelope2,
+    timeoutMs: timeoutMs2,
     buildArgs: (input2) => {
       const argv = ["drop"];
       pushPos(argv, input2.course_id);
@@ -35301,9 +35400,9 @@ var cosTools = [
     },
     annotations: write(false),
     script,
-    requires,
-    envelope,
-    timeoutMs,
+    requires: requires2,
+    envelope: envelope2,
+    timeoutMs: timeoutMs2,
     buildArgs: (input2) => {
       const argv = ["withdraw"];
       pushPos(argv, input2.course_id);
@@ -35319,9 +35418,9 @@ var cosTools = [
     inputSchema: { course_id: courseId, semester: semester.optional().describe("Semester code. Default: the latest one."), confirm },
     annotations: write(true),
     script,
-    requires,
-    envelope,
-    timeoutMs,
+    requires: requires2,
+    envelope: envelope2,
+    timeoutMs: timeoutMs2,
     buildArgs: (input2) => {
       const argv = ["cancel-withdrawal"];
       pushPos(argv, input2.course_id);
@@ -35334,22 +35433,22 @@ var cosTools = [
     name: "cos_list_surveys",
     description: "Use to see the end-of-term course feedback surveys (期末教學意見調查); returns each course and teacher with its template, whether it is open and already filled, and the survey window.",
     inputSchema: {},
-    annotations: readOnly,
+    annotations: readOnly2,
     script,
-    requires,
-    envelope,
-    timeoutMs,
+    requires: requires2,
+    envelope: envelope2,
+    timeoutMs: timeoutMs2,
     buildArgs: () => ["surveys"]
   }),
   scriptTool({
     name: "cos_get_survey",
     description: "Use before filling a course feedback survey; returns every question of a template with its answer key, type (rating 5 to 1, choice, text) and options.",
     inputSchema: { template: exports_external.string().regex(/^[A-Z]{1,2}$/).describe("Template code from cos_list_surveys, e.g. K.") },
-    annotations: readOnly,
+    annotations: readOnly2,
     script,
-    requires,
-    envelope,
-    timeoutMs,
+    requires: requires2,
+    envelope: envelope2,
+    timeoutMs: timeoutMs2,
     buildArgs: (input2) => {
       const argv = ["survey-form"];
       pushPos(argv, input2.template);
@@ -35367,9 +35466,9 @@ var cosTools = [
     },
     annotations: write(false),
     script,
-    requires,
-    envelope,
-    timeoutMs,
+    requires: requires2,
+    envelope: envelope2,
+    timeoutMs: timeoutMs2,
     buildArgs: (input2) => {
       const argv = ["answer-survey"];
       pushPos(argv, input2.course_id);
@@ -35383,9 +35482,9 @@ var cosTools = [
 
 // src/tools/e3p.ts
 var script2 = "e3p.py";
-var requires2 = [];
-var envelope2 = true;
-var timeoutMs2 = 60000;
+var requires3 = [];
+var envelope3 = true;
+var timeoutMs3 = 60000;
 var read = { readOnlyHint: true, openWorldHint: true };
 var e3pTools = [
   scriptTool({
@@ -35394,9 +35493,9 @@ var e3pTools = [
     inputSchema: { confirm: exports_external.literal(true).describe("Required explicit confirmation.") },
     annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
     script: script2,
-    requires: requires2,
-    envelope: envelope2,
-    timeoutMs: timeoutMs2,
+    requires: requires3,
+    envelope: envelope3,
+    timeoutMs: timeoutMs3,
     buildArgs: () => ["logout"]
   }),
   scriptTool({
@@ -35405,9 +35504,9 @@ var e3pTools = [
     inputSchema: {},
     annotations: read,
     script: script2,
-    requires: requires2,
-    envelope: envelope2,
-    timeoutMs: timeoutMs2,
+    requires: requires3,
+    envelope: envelope3,
+    timeoutMs: timeoutMs3,
     buildArgs: () => ["whoami"]
   }),
   scriptTool({
@@ -35416,9 +35515,9 @@ var e3pTools = [
     inputSchema: { show_hidden: exports_external.boolean().optional().describe("Include hidden/archived courses.") },
     annotations: read,
     script: script2,
-    requires: requires2,
-    envelope: envelope2,
-    timeoutMs: timeoutMs2,
+    requires: requires3,
+    envelope: envelope3,
+    timeoutMs: timeoutMs3,
     buildArgs: (input2) => {
       const argv = ["courses"];
       pushFlag(argv, "--hidden", input2.show_hidden);
@@ -35431,9 +35530,9 @@ var e3pTools = [
     inputSchema: { courseid: exports_external.number().optional().describe("Course ID. Omit for all courses."), status: exports_external.boolean().optional().describe("Also fetch submission status per assignment."), upcoming: exports_external.boolean().optional().describe("Only assignments due now or later. Default: false.") },
     annotations: read,
     script: script2,
-    requires: requires2,
-    envelope: envelope2,
-    timeoutMs: timeoutMs2,
+    requires: requires3,
+    envelope: envelope3,
+    timeoutMs: timeoutMs3,
     truncationHint: "pass courseid to scope to one course, or drop status",
     buildArgs: (input2) => {
       const argv = ["assignments"];
@@ -35453,9 +35552,9 @@ var e3pTools = [
     },
     annotations: read,
     script: script2,
-    requires: requires2,
-    envelope: envelope2,
-    timeoutMs: timeoutMs2,
+    requires: requires3,
+    envelope: envelope3,
+    timeoutMs: timeoutMs3,
     truncationHint: "lower days or limit",
     buildArgs: (input2) => {
       const argv = ["due"];
@@ -35475,9 +35574,9 @@ var e3pTools = [
     },
     annotations: read,
     script: script2,
-    requires: requires2,
-    envelope: envelope2,
-    timeoutMs: timeoutMs2,
+    requires: requires3,
+    envelope: envelope3,
+    timeoutMs: timeoutMs3,
     truncationHint: "pass courseid to scope to one course, or lower days",
     buildArgs: (input2) => {
       const argv = ["announcements"];
@@ -35493,9 +35592,9 @@ var e3pTools = [
     inputSchema: { discussionid: exports_external.number().describe("Discussion ID.") },
     annotations: read,
     script: script2,
-    requires: requires2,
-    envelope: envelope2,
-    timeoutMs: timeoutMs2,
+    requires: requires3,
+    envelope: envelope3,
+    timeoutMs: timeoutMs3,
     buildArgs: (input2) => ["discussion", String(input2.discussionid)]
   }),
   scriptTool({
@@ -35507,9 +35606,9 @@ var e3pTools = [
     },
     annotations: read,
     script: script2,
-    requires: requires2,
-    envelope: envelope2,
-    timeoutMs: timeoutMs2,
+    requires: requires3,
+    envelope: envelope3,
+    timeoutMs: timeoutMs3,
     buildArgs: (input2) => {
       const argv = ["discussions"];
       if (input2.courseid !== undefined)
@@ -35527,9 +35626,9 @@ var e3pTools = [
     },
     annotations: read,
     script: script2,
-    requires: requires2,
-    envelope: envelope2,
-    timeoutMs: timeoutMs2,
+    requires: requires3,
+    envelope: envelope3,
+    timeoutMs: timeoutMs3,
     truncationHint: "pass courseid to scope to one course, or lower days",
     buildArgs: (input2) => {
       const argv = ["updates"];
@@ -35547,9 +35646,9 @@ var e3pTools = [
     },
     annotations: read,
     script: script2,
-    requires: requires2,
-    envelope: envelope2,
-    timeoutMs: timeoutMs2,
+    requires: requires3,
+    envelope: envelope3,
+    timeoutMs: timeoutMs3,
     truncationHint: "lower limit or pass unread",
     buildArgs: (input2) => {
       const argv = ["notifications"];
@@ -35567,9 +35666,9 @@ var e3pTools = [
     },
     annotations: read,
     script: script2,
-    requires: requires2,
-    envelope: envelope2,
-    timeoutMs: timeoutMs2,
+    requires: requires3,
+    envelope: envelope3,
+    timeoutMs: timeoutMs3,
     truncationHint: "pass courseid to scope to one course, or drop status",
     buildArgs: (input2) => {
       const argv = ["quizzes"];
@@ -35584,9 +35683,9 @@ var e3pTools = [
     inputSchema: { assignid: exports_external.number().describe("Assignment ID.") },
     annotations: read,
     script: script2,
-    requires: requires2,
-    envelope: envelope2,
-    timeoutMs: timeoutMs2,
+    requires: requires3,
+    envelope: envelope3,
+    timeoutMs: timeoutMs3,
     buildArgs: (input2) => ["submission", String(input2.assignid)]
   }),
   scriptTool({
@@ -35595,9 +35694,9 @@ var e3pTools = [
     inputSchema: { courseid: exports_external.number().optional().describe("Course ID. Omit for all courses.") },
     annotations: read,
     script: script2,
-    requires: requires2,
-    envelope: envelope2,
-    timeoutMs: timeoutMs2,
+    requires: requires3,
+    envelope: envelope3,
+    timeoutMs: timeoutMs3,
     truncationHint: "pass courseid to scope to one course",
     buildArgs: (input2) => {
       const argv = ["grades"];
@@ -35611,9 +35710,9 @@ var e3pTools = [
     inputSchema: { courseid: exports_external.number().describe("Course ID.") },
     annotations: read,
     script: script2,
-    requires: requires2,
-    envelope: envelope2,
-    timeoutMs: timeoutMs2,
+    requires: requires3,
+    envelope: envelope3,
+    timeoutMs: timeoutMs3,
     truncationHint: "read the outline section by section",
     buildArgs: (input2) => ["content", String(input2.courseid)]
   }),
@@ -35623,9 +35722,9 @@ var e3pTools = [
     inputSchema: { url: exports_external.string().describe("pluginfile.php URL."), out: exports_external.string().optional().describe("File or directory. Default: ~/Downloads, else the server's working directory.") },
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
     script: script2,
-    requires: requires2,
-    envelope: envelope2,
-    timeoutMs: timeoutMs2,
+    requires: requires3,
+    envelope: envelope3,
+    timeoutMs: timeoutMs3,
     buildArgs: (input2) => {
       const argv = ["download", input2.url];
       pushFlag(argv, "--out", input2.out);
@@ -35636,9 +35735,9 @@ var e3pTools = [
 
 // src/tools/e3web.ts
 var script3 = "e3web.py";
-var requires3 = [];
-var envelope3 = true;
-var timeoutMs3 = 120000;
+var requires4 = [];
+var envelope4 = true;
+var timeoutMs4 = 120000;
 var folder = exports_external.enum(["inbox", "sent", "drafts", "starred", "trash"]);
 var e3webTools = [
   scriptTool({
@@ -35647,9 +35746,9 @@ var e3webTools = [
     inputSchema: {},
     annotations: { readOnlyHint: true, openWorldHint: true },
     script: script3,
-    requires: requires3,
-    envelope: envelope3,
-    timeoutMs: timeoutMs3,
+    requires: requires4,
+    envelope: envelope4,
+    timeoutMs: timeoutMs4,
     buildArgs: () => ["warnings"]
   }),
   scriptTool({
@@ -35662,9 +35761,9 @@ var e3webTools = [
     },
     annotations: { readOnlyHint: true, openWorldHint: true },
     script: script3,
-    requires: requires3,
-    envelope: envelope3,
-    timeoutMs: timeoutMs3,
+    requires: requires4,
+    envelope: envelope4,
+    timeoutMs: timeoutMs4,
     buildArgs: (input2) => {
       const argv = ["mail"];
       pushFlag(argv, "--folder", input2.folder);
@@ -35682,9 +35781,9 @@ var e3webTools = [
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     script: script3,
-    requires: requires3,
-    envelope: envelope3,
-    timeoutMs: timeoutMs3,
+    requires: requires4,
+    envelope: envelope4,
+    timeoutMs: timeoutMs4,
     buildArgs: (input2) => {
       const argv = ["read-mail"];
       pushPos(argv, input2.message_id);
@@ -35696,9 +35795,9 @@ var e3webTools = [
 
 // src/tools/leave.ts
 var script4 = "leave.py";
-var requires4 = [];
-var envelope4 = true;
-var timeoutMs4 = 120000;
+var requires5 = [];
+var envelope5 = true;
+var timeoutMs5 = 120000;
 var formId = exports_external.string().regex(/^\d{6,}$/).describe("Form id from leave_list_forms.");
 var day = exports_external.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 var leaveTools = [
@@ -35710,9 +35809,9 @@ var leaveTools = [
     },
     annotations: { readOnlyHint: true, openWorldHint: true },
     script: script4,
-    requires: requires4,
-    envelope: envelope4,
-    timeoutMs: timeoutMs4,
+    requires: requires5,
+    envelope: envelope5,
+    timeoutMs: timeoutMs5,
     buildArgs: (input2) => {
       const argv = ["list"];
       pushFlag(argv, "--status", input2.status);
@@ -35725,9 +35824,9 @@ var leaveTools = [
     inputSchema: { form_id: formId },
     annotations: { readOnlyHint: true, openWorldHint: true },
     script: script4,
-    requires: requires4,
-    envelope: envelope4,
-    timeoutMs: timeoutMs4,
+    requires: requires5,
+    envelope: envelope5,
+    timeoutMs: timeoutMs5,
     buildArgs: (input2) => {
       const argv = ["get"];
       pushPos(argv, input2.form_id);
@@ -35752,9 +35851,9 @@ var leaveTools = [
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     script: script4,
-    requires: requires4,
-    envelope: envelope4,
-    timeoutMs: timeoutMs4,
+    requires: requires5,
+    envelope: envelope5,
+    timeoutMs: timeoutMs5,
     buildArgs: (input2) => {
       const argv = ["apply"];
       pushFlag(argv, "--from", input2.from);
@@ -35780,9 +35879,9 @@ var leaveTools = [
     },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
     script: script4,
-    requires: requires4,
-    envelope: envelope4,
-    timeoutMs: timeoutMs4,
+    requires: requires5,
+    envelope: envelope5,
+    timeoutMs: timeoutMs5,
     buildArgs: (input2) => {
       const argv = ["withdraw"];
       pushPos(argv, input2.form_id);
@@ -35794,9 +35893,9 @@ var leaveTools = [
 
 // src/tools/library.ts
 var script5 = "library.py";
-var requires5 = [];
-var envelope5 = true;
-var timeoutMs5 = 120000;
+var requires6 = [];
+var envelope6 = true;
+var timeoutMs6 = 120000;
 var libraryTools = [
   scriptTool({
     name: "library_search",
@@ -35808,9 +35907,9 @@ var libraryTools = [
     },
     annotations: { readOnlyHint: true, openWorldHint: true },
     script: script5,
-    requires: requires5,
-    envelope: envelope5,
-    timeoutMs: timeoutMs5,
+    requires: requires6,
+    envelope: envelope6,
+    timeoutMs: timeoutMs6,
     buildArgs: (input2) => {
       const argv = ["search"];
       pushPos(argv, input2.query);
@@ -35825,18 +35924,18 @@ var libraryTools = [
     inputSchema: {},
     annotations: { readOnlyHint: true, openWorldHint: true },
     script: script5,
-    requires: requires5,
-    envelope: envelope5,
-    timeoutMs: timeoutMs5,
+    requires: requires6,
+    envelope: envelope6,
+    timeoutMs: timeoutMs6,
     buildArgs: () => ["account"]
   })
 ];
 
 // src/tools/mail.ts
 var script6 = "mail.py";
-var requires6 = [];
-var envelope6 = true;
-var timeoutMs6 = 120000;
+var requires7 = [];
+var envelope7 = true;
+var timeoutMs7 = 120000;
 var mailTools = [
   scriptTool({
     name: "mail_list_pending",
@@ -35847,9 +35946,9 @@ var mailTools = [
     },
     annotations: { readOnlyHint: true, openWorldHint: true },
     script: script6,
-    requires: requires6,
-    envelope: envelope6,
-    timeoutMs: timeoutMs6,
+    requires: requires7,
+    envelope: envelope7,
+    timeoutMs: timeoutMs7,
     buildArgs: (input2) => {
       const argv = ["list"];
       pushFlag(argv, "--name", input2.name);
@@ -35861,9 +35960,9 @@ var mailTools = [
 
 // src/tools/nycu.ts
 var script7 = "nycu.py";
-var requires7 = [];
-var envelope7 = true;
-var timeoutMs7 = 60000;
+var requires8 = [];
+var envelope8 = true;
+var timeoutMs8 = 60000;
 var read2 = { readOnlyHint: true, openWorldHint: true };
 var nycuTools = [
   scriptTool({
@@ -35872,8 +35971,8 @@ var nycuTools = [
     inputSchema: {},
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
     script: script7,
-    requires: requires7,
-    envelope: envelope7,
+    requires: requires8,
+    envelope: envelope8,
     timeoutMs: 120000,
     buildArgs: () => ["setup"]
   }),
@@ -35883,9 +35982,9 @@ var nycuTools = [
     inputSchema: {},
     annotations: read2,
     script: script7,
-    requires: requires7,
-    envelope: envelope7,
-    timeoutMs: timeoutMs7,
+    requires: requires8,
+    envelope: envelope8,
+    timeoutMs: timeoutMs8,
     buildArgs: () => ["whoami"]
   }),
   scriptTool({
@@ -35894,9 +35993,9 @@ var nycuTools = [
     inputSchema: { query: exports_external.string().optional().describe("Case-insensitive substring match on name/name_en/direct.") },
     annotations: read2,
     script: script7,
-    requires: requires7,
-    envelope: envelope7,
-    timeoutMs: timeoutMs7,
+    requires: requires8,
+    envelope: envelope8,
+    timeoutMs: timeoutMs8,
     buildArgs: (input2) => {
       const argv = ["systems"];
       pushFlag(argv, "--query", input2.query);
@@ -35909,9 +36008,9 @@ var nycuTools = [
     inputSchema: {},
     annotations: read2,
     script: script7,
-    requires: requires7,
-    envelope: envelope7,
-    timeoutMs: timeoutMs7,
+    requires: requires8,
+    envelope: envelope8,
+    timeoutMs: timeoutMs8,
     buildArgs: () => ["events"]
   }),
   scriptTool({
@@ -35920,18 +36019,18 @@ var nycuTools = [
     inputSchema: { confirm: exports_external.literal(true).describe("Required explicit confirmation.") },
     annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
     script: script7,
-    requires: requires7,
-    envelope: envelope7,
-    timeoutMs: timeoutMs7,
+    requires: requires8,
+    envelope: envelope8,
+    timeoutMs: timeoutMs8,
     buildArgs: () => ["logout", "--yes"]
   })
 ];
 
 // src/tools/parttime.ts
 var script8 = "parttime.py";
-var requires8 = ["platform:darwin"];
-var envelope8 = true;
-var timeoutMs8 = 180000;
+var requires9 = ["platform:darwin"];
+var envelope9 = true;
+var timeoutMs9 = 180000;
 var read3 = { readOnlyHint: true, openWorldHint: true };
 var parttimeTools = [
   scriptTool({
@@ -35940,9 +36039,9 @@ var parttimeTools = [
     inputSchema: {},
     annotations: read3,
     script: script8,
-    requires: requires8,
-    envelope: envelope8,
-    timeoutMs: timeoutMs8,
+    requires: requires9,
+    envelope: envelope9,
+    timeoutMs: timeoutMs9,
     buildArgs: () => ["status"]
   }),
   scriptTool({
@@ -35955,9 +36054,9 @@ var parttimeTools = [
     },
     annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
     script: script8,
-    requires: requires8,
-    envelope: envelope8,
-    timeoutMs: timeoutMs8,
+    requires: requires9,
+    envelope: envelope9,
+    timeoutMs: timeoutMs9,
     buildArgs: (input2) => {
       const argv = ["sign-in"];
       pushFlag(argv, "--row", input2.row);
@@ -35976,9 +36075,9 @@ var parttimeTools = [
     },
     annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
     script: script8,
-    requires: requires8,
-    envelope: envelope8,
-    timeoutMs: timeoutMs8,
+    requires: requires9,
+    envelope: envelope9,
+    timeoutMs: timeoutMs9,
     buildArgs: (input2) => {
       const argv = ["sign-out"];
       pushFlag(argv, "--row", input2.row);
@@ -35991,9 +36090,9 @@ var parttimeTools = [
 
 // src/tools/payments.ts
 var script9 = "payments.py";
-var requires9 = [];
-var envelope9 = true;
-var timeoutMs9 = 180000;
+var requires10 = [];
+var envelope10 = true;
+var timeoutMs10 = 180000;
 var day2 = exports_external.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 var paymentsTools = [
   scriptTool({
@@ -36006,9 +36105,9 @@ var paymentsTools = [
     },
     annotations: { readOnlyHint: true, openWorldHint: true },
     script: script9,
-    requires: requires9,
-    envelope: envelope9,
-    timeoutMs: timeoutMs9,
+    requires: requires10,
+    envelope: envelope10,
+    timeoutMs: timeoutMs10,
     buildArgs: (input2) => {
       const argv = ["list"];
       pushFlag(argv, "--from", input2.from);
@@ -36021,9 +36120,9 @@ var paymentsTools = [
 
 // src/tools/phonebook.ts
 var script10 = "phonebook.py";
-var requires10 = [];
-var envelope10 = true;
-var timeoutMs10 = 60000;
+var requires11 = [];
+var envelope11 = true;
+var timeoutMs11 = 60000;
 var phonebookTools = [
   scriptTool({
     name: "phonebook_search",
@@ -36035,9 +36134,9 @@ var phonebookTools = [
     },
     annotations: { readOnlyHint: true, openWorldHint: true },
     script: script10,
-    requires: requires10,
-    envelope: envelope10,
-    timeoutMs: timeoutMs10,
+    requires: requires11,
+    envelope: envelope11,
+    timeoutMs: timeoutMs11,
     buildArgs: (input2) => {
       const argv = ["search"];
       pushFlag(argv, "--by", input2.by);
@@ -36051,20 +36150,20 @@ var phonebookTools = [
 
 // src/tools/policyhub.ts
 var script11 = "policyhub.py";
-var requires11 = [];
-var envelope11 = true;
-var timeoutMs11 = 120000;
-var readOnly2 = { readOnlyHint: true, openWorldHint: true };
+var requires12 = [];
+var envelope12 = true;
+var timeoutMs12 = 120000;
+var readOnly3 = { readOnlyHint: true, openWorldHint: true };
 var policyhubTools = [
   scriptTool({
     name: "policyhub_list_suggestions",
     description: "Use to check the student's suggestions to the university (校務建言); returns each suggestion with its status, and a count of open and closed ones.",
     inputSchema: { page: exports_external.number().int().positive().optional().describe("Page number. Default: 1.") },
-    annotations: readOnly2,
+    annotations: readOnly3,
     script: script11,
-    requires: requires11,
-    envelope: envelope11,
-    timeoutMs: timeoutMs11,
+    requires: requires12,
+    envelope: envelope12,
+    timeoutMs: timeoutMs12,
     buildArgs: (input2) => {
       const argv = ["list"];
       pushFlag(argv, "--page", input2.page);
@@ -36075,11 +36174,11 @@ var policyhubTools = [
     name: "policyhub_get_suggestion",
     description: "Use to read one of the student's suggestions to the university; returns the suggestion and its handling log.",
     inputSchema: { suggestion_id: exports_external.string().regex(/^[\w-]{4,64}$/).describe("uid from policyhub_list_suggestions.") },
-    annotations: readOnly2,
+    annotations: readOnly3,
     script: script11,
-    requires: requires11,
-    envelope: envelope11,
-    timeoutMs: timeoutMs11,
+    requires: requires12,
+    envelope: envelope12,
+    timeoutMs: timeoutMs12,
     buildArgs: (input2) => {
       const argv = ["get"];
       pushPos(argv, input2.suggestion_id);
@@ -36090,11 +36189,11 @@ var policyhubTools = [
     name: "policyhub_list_announcements",
     description: "Use to read the active announcements of the university's policy recommendation system (校務建言).",
     inputSchema: {},
-    annotations: readOnly2,
+    annotations: readOnly3,
     script: script11,
-    requires: requires11,
-    envelope: envelope11,
-    timeoutMs: timeoutMs11,
+    requires: requires12,
+    envelope: envelope12,
+    timeoutMs: timeoutMs12,
     buildArgs: () => ["announcements"]
   }),
   scriptTool({
@@ -36108,9 +36207,9 @@ var policyhubTools = [
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     script: script11,
-    requires: requires11,
-    envelope: envelope11,
-    timeoutMs: timeoutMs11,
+    requires: requires12,
+    envelope: envelope12,
+    timeoutMs: timeoutMs12,
     buildArgs: (input2) => {
       const argv = ["submit"];
       pushFlag(argv, "--subject", input2.subject);
@@ -36124,7 +36223,7 @@ var policyhubTools = [
 
 // src/tools/thesis.ts
 var script12 = "thesis.py";
-var requires12 = [];
+var requires13 = [];
 var thesisTools = [
   scriptTool({
     name: "thesis_get_status",
@@ -36132,7 +36231,7 @@ var thesisTools = [
     inputSchema: {},
     annotations: { readOnlyHint: true, openWorldHint: true },
     script: script12,
-    requires: requires12,
+    requires: requires13,
     envelope: true,
     timeoutMs: 120000,
     buildArgs: () => ["status"]
@@ -36141,21 +36240,21 @@ var thesisTools = [
 
 // src/tools/regist.ts
 var script13 = "regist.py";
-var requires13 = [];
-var envelope12 = true;
-var timeoutMs12 = 120000;
+var requires14 = [];
+var envelope13 = true;
+var timeoutMs13 = 120000;
 var semester2 = exports_external.string().regex(/^\d{3}[12X]$/);
-var readOnly3 = { readOnlyHint: true, openWorldHint: true };
+var readOnly4 = { readOnlyHint: true, openWorldHint: true };
 var registTools = [
   scriptTool({
     name: "regist_list_semesters",
     description: "Use to see a student's academic record per semester; returns each semester's code (e.g. 1142), status, credits taken and earned, GPA and class rank from the registrar.",
     inputSchema: {},
-    annotations: readOnly3,
+    annotations: readOnly4,
     script: script13,
-    requires: requires13,
-    envelope: envelope12,
-    timeoutMs: timeoutMs12,
+    requires: requires14,
+    envelope: envelope13,
+    timeoutMs: timeoutMs13,
     buildArgs: () => ["semesters"]
   }),
   scriptTool({
@@ -36164,11 +36263,11 @@ var registTools = [
     inputSchema: {
       semester: semester2.optional().describe("Semester code like 1142 (from regist_list_semesters). Omit for every semester.")
     },
-    annotations: readOnly3,
+    annotations: readOnly4,
     script: script13,
-    requires: requires13,
-    envelope: envelope12,
-    timeoutMs: timeoutMs12,
+    requires: requires14,
+    envelope: envelope13,
+    timeoutMs: timeoutMs13,
     buildArgs: (input2) => {
       const argv = ["grades"];
       pushFlag(argv, "--semester", input2.semester);
@@ -36184,9 +36283,9 @@ var registTools = [
     },
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
     script: script13,
-    requires: requires13,
-    envelope: envelope12,
-    timeoutMs: timeoutMs12,
+    requires: requires14,
+    envelope: envelope13,
+    timeoutMs: timeoutMs13,
     buildArgs: (input2) => {
       const argv = ["certificate"];
       pushFlag(argv, "--out", input2.out);
@@ -36198,9 +36297,9 @@ var registTools = [
 
 // src/tools/salary.ts
 var script14 = "salary.py";
-var requires14 = [];
-var envelope13 = true;
-var timeoutMs13 = 180000;
+var requires15 = [];
+var envelope14 = true;
+var timeoutMs14 = 180000;
 var day3 = exports_external.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 var salaryTools = [
   scriptTool({
@@ -36213,9 +36312,9 @@ var salaryTools = [
     },
     annotations: { readOnlyHint: true, openWorldHint: true },
     script: script14,
-    requires: requires14,
-    envelope: envelope13,
-    timeoutMs: timeoutMs13,
+    requires: requires15,
+    envelope: envelope14,
+    timeoutMs: timeoutMs14,
     buildArgs: (input2) => {
       const argv = ["list"];
       pushFlag(argv, "--from", input2.from);
@@ -36229,9 +36328,9 @@ var salaryTools = [
 
 // src/tools/timetable.ts
 var script15 = "timetable.py";
-var requires15 = [];
-var envelope14 = true;
-var timeoutMs14 = 60000;
+var requires16 = [];
+var envelope15 = true;
+var timeoutMs15 = 60000;
 var read4 = { readOnlyHint: true, openWorldHint: true };
 var timetableTools = [
   scriptTool({
@@ -36240,9 +36339,9 @@ var timetableTools = [
     inputSchema: {},
     annotations: read4,
     script: script15,
-    requires: requires15,
-    envelope: envelope14,
-    timeoutMs: timeoutMs14,
+    requires: requires16,
+    envelope: envelope15,
+    timeoutMs: timeoutMs15,
     buildArgs: () => ["semesters"]
   }),
   scriptTool({
@@ -36255,9 +36354,9 @@ var timetableTools = [
     },
     annotations: read4,
     script: script15,
-    requires: requires15,
-    envelope: envelope14,
-    timeoutMs: timeoutMs14,
+    requires: requires16,
+    envelope: envelope15,
+    timeoutMs: timeoutMs15,
     truncationHint: "narrow with by=code, or add acysem to scope one semester",
     buildArgs: (input2) => {
       const argv = ["search", input2.query];
@@ -36275,9 +36374,9 @@ var timetableTools = [
     },
     annotations: read4,
     script: script15,
-    requires: requires15,
-    envelope: envelope14,
-    timeoutMs: timeoutMs14,
+    requires: requires16,
+    envelope: envelope15,
+    timeoutMs: timeoutMs15,
     buildArgs: (input2) => {
       const argv = ["lookup", ...input2.cos_ids.map(String)];
       pushFlag(argv, "--acysem", input2.acysem);
@@ -36293,9 +36392,9 @@ var timetableTools = [
     },
     annotations: read4,
     script: script15,
-    requires: requires15,
-    envelope: envelope14,
-    timeoutMs: timeoutMs14,
+    requires: requires16,
+    envelope: envelope15,
+    timeoutMs: timeoutMs15,
     buildArgs: (input2) => {
       const argv = ["syllabus"];
       pushFlag(argv, "--acysem", input2.acysem);
@@ -36309,18 +36408,18 @@ var timetableTools = [
     inputSchema: {},
     annotations: read4,
     script: script15,
-    requires: requires15,
-    envelope: envelope14,
-    timeoutMs: timeoutMs14,
+    requires: requires16,
+    envelope: envelope15,
+    timeoutMs: timeoutMs15,
     buildArgs: () => ["periods"]
   })
 ];
 
 // src/tools/tuition.ts
 var script16 = "tuition.py";
-var requires16 = [];
-var envelope15 = true;
-var timeoutMs15 = 120000;
+var requires17 = [];
+var envelope16 = true;
+var timeoutMs16 = 120000;
 var tuitionTools = [
   scriptTool({
     name: "tuition_list_bills",
@@ -36328,9 +36427,9 @@ var tuitionTools = [
     inputSchema: {},
     annotations: { readOnlyHint: true, openWorldHint: true },
     script: script16,
-    requires: requires16,
-    envelope: envelope15,
-    timeoutMs: timeoutMs15,
+    requires: requires17,
+    envelope: envelope16,
+    timeoutMs: timeoutMs16,
     buildArgs: () => ["list"]
   }),
   scriptTool({
@@ -36342,9 +36441,9 @@ var tuitionTools = [
     },
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
     script: script16,
-    requires: requires16,
-    envelope: envelope15,
-    timeoutMs: timeoutMs15,
+    requires: requires17,
+    envelope: envelope16,
+    timeoutMs: timeoutMs16,
     buildArgs: (input2) => {
       const argv = ["download"];
       pushPos(argv, input2.id);
@@ -36355,7 +36454,7 @@ var tuitionTools = [
 ];
 
 // src/tools/index.ts
-var allTools = [...e3pTools, ...nycuTools, ...paymentsTools, ...salaryTools, ...parttimeTools, ...timetableTools, ...registTools, ...cosTools, ...leaveTools, ...phonebookTools, ...e3webTools, ...mailTools, ...tuitionTools, ...libraryTools, ...policyhubTools, ...thesisTools];
+var allTools = [...e3pTools, ...nycuTools, ...paymentsTools, ...salaryTools, ...parttimeTools, ...timetableTools, ...registTools, ...cosTools, ...leaveTools, ...phonebookTools, ...e3webTools, ...mailTools, ...tuitionTools, ...libraryTools, ...policyhubTools, ...thesisTools, ...campusLifeTools];
 
 // src/server.ts
 var INSTRUCTIONS = [

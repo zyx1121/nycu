@@ -1,3 +1,4 @@
+import { campusLifeTools } from "./campuslife.ts";
 import { cosTools } from "./cos.ts";
 import { e3pTools } from "./e3p.ts";
 import { e3webTools } from "./e3web.ts";
@@ -14,4 +15,4 @@ import { registTools } from "./regist.ts";
 import { salaryTools } from "./salary.ts";
 import { timetableTools } from "./timetable.ts";
 import { tuitionTools } from "./tuition.ts";
-export const allTools = [...e3pTools, ...nycuTools, ...paymentsTools, ...salaryTools, ...parttimeTools, ...timetableTools, ...registTools, ...cosTools, ...leaveTools, ...phonebookTools, ...e3webTools, ...mailTools, ...tuitionTools, ...libraryTools, ...policyhubTools, ...thesisTools];
+export const allTools = [...e3pTools, ...nycuTools, ...paymentsTools, ...salaryTools, ...parttimeTools, ...timetableTools, ...registTools, ...cosTools, ...leaveTools, ...phonebookTools, ...e3webTools, ...mailTools, ...tuitionTools, ...libraryTools, ...policyhubTools, ...thesisTools, ...campusLifeTools];

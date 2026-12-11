@@ -21,7 +21,7 @@ $ timetable_list_semesters
 {"data": ["1152", "1151", "114X", "1142", "1141", ...], "metadata": {"count": 83}}
 ```
 
-阳明交大的学生要在 E3、课表、门户网站和好几个校内系统之间切换。这个 MCP server 给 Claude、Codex、VS Code 和 Cursor 65 个工具，密码和 TOTP 密钥不会离开你的电脑。
+阳明交大的学生要在 E3、课表、门户网站和好几个校内系统之间切换。这个 MCP server 给 Claude、Codex、VS Code 和 Cursor 72 个工具，密码和 TOTP 密钥不会离开你的电脑。
 
 ## 功能
 
@@ -34,6 +34,8 @@ $ timetable_list_semesters
 - **查图书馆**：书、论文和文章的馆藏与状态，不用登录；加上你的借阅、预约和罚款(2 个工具)。
 - **送校务建言**：列出你的建言和处理记录，预览后送出新建言(4 个工具)。
 - **查论文提交**：9 个步骤的进度、退件记录和档案记录(1 个工具)。
+- **找空教室**：各校区的教室群组、某时段的空教室和你的借用记录(3 个工具)。
+- **读学务资料**：操行成绩与奖惩、助学金申请时程与申请记录、毕业门槛和数字学生证(4 个工具)。
 - **查领信**：文书组待领的挂号信和包裹(1 个工具)。
 - **拿学杂费文件**：缴费单、缴费说明和缴费证明(2 个工具)。
 - **查校内电话簿**：单位和人员的分机，不用登录(1 个工具)。
@@ -122,6 +124,8 @@ Install the NYCU MCP server (npm package @zyx1121/nycu) on your VM and use it fo
 | 图书馆 | `library_search`, `library_get_account` | 搜索不用，借阅要 init |
 | 校务建言 | `policyhub_list_suggestions`, `policyhub_get_suggestion`, `policyhub_list_announcements`, `policyhub_submit_suggestion` | init |
 | 论文提交 | `thesis_get_status` | init |
+| 教室借用 | `classroom_list_campuses`, `classroom_find_free`, `classroom_list_bookings` | init |
+| 学务 | `saoffice_get_conduct`, `saoffice_list_aid`, `eportfolio_get_portfolio`, `dsid_get_card` | init |
 | 领信 | `mail_list_pending` | init |
 | 学杂费 | `tuition_list_bills`、`tuition_download` | init，加上校内网络或 VPN |
 | 电话簿 | `phonebook_search` | 不需要 |
