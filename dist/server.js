@@ -35251,7 +35251,7 @@ var e3pTools = [
   }),
   scriptTool({
     name: "e3p_list_assignments",
-    description: "Use to see what assignments a course has; returns the assignments of one course or all courses, and status=true adds your submission status at one extra API call each, so scope it with courseid.",
+    description: "Use to see what assignments a course has; returns the assignments of one course or all courses, and status=true adds your submission status at one extra API call each, so scope it with courseid. Every Unix timestamp field also comes as <field>_iso in Asia/Taipei (+08:00).",
     inputSchema: { courseid: exports_external.number().optional().describe("Course ID. Omit for all courses."), status: exports_external.boolean().optional().describe("Also fetch submission status per assignment."), upcoming: exports_external.boolean().optional().describe("Only assignments due now or later. Default: false.") },
     annotations: read,
     script: script2,
@@ -35269,7 +35269,7 @@ var e3pTools = [
   }),
   scriptTool({
     name: "e3p_list_due",
-    description: "Use for what is due soon; returns upcoming E3 deadlines and events, only the ones E3 itself tracks.",
+    description: "Use for what is due soon; returns upcoming E3 deadlines and events, only the ones E3 itself tracks. Every Unix timestamp field also comes as <field>_iso in Asia/Taipei (+08:00).",
     inputSchema: {
       days: exports_external.number().optional().describe("Look-ahead days. Default: 14."),
       limit: exports_external.number().optional().describe("Maximum events. Default: 50."),
@@ -35291,7 +35291,7 @@ var e3pTools = [
   }),
   scriptTool({
     name: "e3p_list_announcements",
-    description: "Use to read course announcements; returns recent announcement posts newest first with full text and attachment URLs for e3p_download_file, with replies left to e3p_get_discussion.",
+    description: "Use to read course announcements; returns recent announcement posts newest first with full text and attachment URLs for e3p_download_file, with replies left to e3p_get_discussion. Every Unix timestamp field also comes as <field>_iso in Asia/Taipei (+08:00).",
     inputSchema: {
       courseid: exports_external.number().optional().describe("Course ID. Omit for all visible courses."),
       days: exports_external.number().optional().describe("Look-back days. Default: 30."),
@@ -35313,7 +35313,7 @@ var e3pTools = [
   }),
   scriptTool({
     name: "e3p_get_discussion",
-    description: "Use to read a whole forum thread after e3p_list_announcements or e3p_list_discussions; returns every post oldest first with parentid, full text and attachment URLs.",
+    description: "Use to read a whole forum thread after e3p_list_announcements or e3p_list_discussions; returns every post oldest first with parentid, full text and attachment URLs. Every Unix timestamp field also comes as <field>_iso in Asia/Taipei (+08:00).",
     inputSchema: { discussionid: exports_external.number().describe("Discussion ID.") },
     annotations: read,
     script: script2,
@@ -35324,7 +35324,7 @@ var e3pTools = [
   }),
   scriptTool({
     name: "e3p_list_discussions",
-    description: "Use to find threads in a course's forums (Q&A and general forums, not only announcements); returns each discussion id for e3p_get_discussion with forum, subject, replies, unread count and last post time.",
+    description: "Use to find threads in a course's forums (Q&A and general forums, not only announcements); returns each discussion id for e3p_get_discussion with forum, subject, replies, unread count and last post time. Every Unix timestamp field also comes as <field>_iso in Asia/Taipei (+08:00).",
     inputSchema: {
       courseid: exports_external.number().optional().describe("Course ID. Omit for all visible courses."),
       limit: exports_external.number().optional().describe("Maximum discussions per forum. Default: 20.")
@@ -35344,7 +35344,7 @@ var e3pTools = [
   }),
   scriptTool({
     name: "e3p_list_updates",
-    description: "Use for what changed in a course lately; returns activities added or changed in the last N days newest first, at two API calls per course, so scope it with courseid.",
+    description: "Use for what changed in a course lately; returns activities added or changed in the last N days newest first, at two API calls per course, so scope it with courseid. Every Unix timestamp field also comes as <field>_iso in Asia/Taipei (+08:00).",
     inputSchema: {
       courseid: exports_external.number().optional().describe("Course ID. Omit for all visible courses."),
       days: exports_external.number().optional().describe("Look-back days. Default: 7.")
@@ -35364,7 +35364,7 @@ var e3pTools = [
   }),
   scriptTool({
     name: "e3p_list_notifications",
-    description: "Use to read the E3 notification bell; returns notifications newest first with the unread count, without marking them read.",
+    description: "Use to read the E3 notification bell; returns notifications newest first with the unread count, without marking them read. Every Unix timestamp field also comes as <field>_iso in Asia/Taipei (+08:00).",
     inputSchema: {
       limit: exports_external.number().optional().describe("Maximum notifications. Default: 20."),
       unread: exports_external.boolean().optional().describe("Only unread notifications.")
@@ -35384,7 +35384,7 @@ var e3pTools = [
   }),
   scriptTool({
     name: "e3p_list_quizzes",
-    description: "Use to find quiz open and close times; returns the quizzes of one course or all courses, and status=true adds your attempts at one extra API call each.",
+    description: "Use to find quiz open and close times; returns the quizzes of one course or all courses, and status=true adds your attempts at one extra API call each. Every Unix timestamp field also comes as <field>_iso in Asia/Taipei (+08:00).",
     inputSchema: {
       courseid: exports_external.number().optional().describe("Course ID. Omit for all visible courses."),
       status: exports_external.boolean().optional().describe("Also fetch your attempts per quiz.")
@@ -35404,7 +35404,7 @@ var e3pTools = [
   }),
   scriptTool({
     name: "e3p_get_submission",
-    description: "Use to check one assignment's submission and the teacher's feedback; returns submission status, grading status, submitted files, grade, and feedback comments and files.",
+    description: "Use to check one assignment's submission and the teacher's feedback; returns submission status, grading status, submitted files, grade, and feedback comments and files. Every Unix timestamp field also comes as <field>_iso in Asia/Taipei (+08:00).",
     inputSchema: { assignid: exports_external.number().describe("Assignment ID.") },
     annotations: read,
     script: script2,
@@ -35431,7 +35431,7 @@ var e3pTools = [
   }),
   scriptTool({
     name: "e3p_get_content",
-    description: "Use to browse a course's materials; returns each section's activities with their files (name, size, type, URL for e3p_download_file) and open and due dates, truncated for long semesters.",
+    description: "Use to browse a course's materials; returns each section's activities with their files (name, size, type, URL for e3p_download_file) and open and due dates, truncated for long semesters. Every Unix timestamp field also comes as <field>_iso in Asia/Taipei (+08:00).",
     inputSchema: { courseid: exports_external.number().describe("Course ID.") },
     annotations: read,
     script: script2,

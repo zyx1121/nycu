@@ -44,7 +44,8 @@ import json
 import os
 import re
 import ssl
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
+from datetime import datetime as _datetime
 from pathlib import Path
 from typing import Any, Optional
 from urllib.error import HTTPError, URLError
@@ -193,6 +194,28 @@ def _num(value: Any) -> Any:
 def _strip_html(s: str) -> str:
     s = re.sub(r"<[^>]+>", "", s or "")
     return html.unescape(s).strip()
+
+
+# Taiwan has no daylight saving time, so a fixed +08:00 offset is exact and needs no tzdata.
+_TAIPEI = timezone(timedelta(hours=8))
+
+
+def _iso(ts: Any) -> Optional[str]:
+    """Unix seconds -> '2026-12-20T23:59:00+08:00' in Asia/Taipei; None for null, 0 or non-numeric."""
+    try:
+        if not ts:
+            return None
+        return _datetime.fromtimestamp(int(ts), _TAIPEI).isoformat()
+    except (TypeError, ValueError, OverflowError, OSError):
+        return None
+
+
+def _add_iso(row: dict, *fields: str) -> dict:
+    """Add `<field>_iso` next to each timestamp field present in row, keeping the integer."""
+    for f in fields:
+        if f in row:
+            row[f + "_iso"] = _iso(row[f])
+    return row
 
 
 def _fmt_ts(ts: Optional[int], fmt: str = "%Y-%m-%d %H:%M") -> str:
@@ -351,7 +374,7 @@ def assignments(
                 entry["submission_status"] = sub.get("status")
                 entry["grading_status"] = last.get("gradingstatus") or sub.get("gradingstatus")
                 entry["timemodified"] = sub.get("timemodified")
-            items.append(entry)
+            items.append(_add_iso(entry, "duedate", "cutoffdate", "allowsubmissionsfromdate", "timemodified"))
 
     if upcoming:
         now = int(datetime.now().timestamp())
@@ -410,6 +433,8 @@ def due(
         }
         for e in evs
     ]
+    for r in rows:
+        _add_iso(r, "timesort")
 
     def human(d, _m):
         t = Table(show_header=True, header_style="bold")
@@ -473,6 +498,7 @@ def submission(assignid: int = typer.Argument(..., help="Assignment ID (from `as
             "comments": comments,
             "files": feedback_files,
         }
+        _add_iso(feedback, "graded_at")
 
     out = {
         "assignid": assignid,
@@ -491,6 +517,7 @@ def submission(assignid: int = typer.Argument(..., help="Assignment ID (from `as
         "extension_due": last.get("extensionduedate") or None,
         "locked": last.get("locked"),
     }
+    _add_iso(out, "timecreated", "timemodified", "extension_due")
 
     def human(d, _m):
         console.print(f"assign: [bold]{assignid}[/]   status: [bold]{d['status']}[/]   grading: {d['grading_status']}")
@@ -563,7 +590,7 @@ def content(courseid: int = typer.Argument(...)) -> None:
     out: list[dict] = []
     for sec in sections:
         for m in sec.get("modules", []):
-            out.append({
+            entry = {
                 "section": sec.get("name"),
                 "modname": m.get("modname"),
                 "name": m.get("name"),
@@ -576,7 +603,12 @@ def content(courseid: int = typer.Argument(...)) -> None:
                     {"name": c.get("filename"), "size": c.get("filesize"), "mimetype": c.get("mimetype"), "modified": c.get("timemodified"), "url": c.get("fileurl")}
                     for c in (m.get("contents") or []) if c.get("type") == "file" and c.get("fileurl")
                 ],
-            })
+            }
+            for f in entry["files"]:
+                _add_iso(f, "modified")
+            if entry["dates"]:
+                entry["dates_iso"] = {k: _iso(v) for k, v in entry["dates"].items()}
+            out.append(entry)
 
     def human(d, _m):
         t = Table(show_header=True, header_style="bold")
@@ -651,6 +683,8 @@ def announcements(
                 ],
                 "url": f"{creds['base'].rstrip('/')}/mod/forum/discuss.php?d={x.get('discussion')}",
             })
+    for r in rows:
+        _add_iso(r, "created")
     rows.sort(key=lambda r: r["created"], reverse=True)
 
     def human(d, _m):
@@ -700,6 +734,8 @@ def discussions(
                 "pinned": bool(x.get("pinned")),
                 "url": f"{creds['base'].rstrip('/')}/mod/forum/discuss.php?d={x.get('discussion')}",
             })
+    for r in rows:
+        _add_iso(r, "created", "last_post")
     rows.sort(key=lambda r: r["last_post"] or 0, reverse=True)
 
     def human(d, _m):
@@ -735,6 +771,8 @@ def discussion(discussionid: int = typer.Argument(..., help="Discussion ID (from
         for x in res.get("posts", [])
         if not x.get("isdeleted")
     ]
+    for r in rows:
+        _add_iso(r, "created")
 
     def human(d, _m):
         for r in d:
@@ -776,6 +814,8 @@ def updates(
                 "changes": [u["name"] for u in i["updates"]],
                 "timeupdated": max((u.get("timeupdated") or 0 for u in i["updates"]), default=0) or None,
             })
+    for r in rows:
+        _add_iso(r, "timeupdated")
     rows.sort(key=lambda r: r["timeupdated"] or 0, reverse=True)
 
     def human(d, _m):
@@ -817,6 +857,8 @@ def notifications(
         for n in res.get("notifications", [])
         if not n.get("deleted")
     ]
+    for r in rows:
+        _add_iso(r, "created")
     if unread:
         rows = [r for r in rows if not r["read"]]
 
@@ -867,6 +909,9 @@ def quizzes(
                 }
                 for x in a.get("attempts", [])
             ]
+        _add_iso(entry, "timeopen", "timeclose")
+        for at in entry.get("attempts", []):
+            _add_iso(at, "timestart", "timefinish")
         rows.append(entry)
     rows.sort(key=lambda r: r["timeclose"] or 0)
 

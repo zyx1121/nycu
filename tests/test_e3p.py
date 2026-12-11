@@ -128,7 +128,7 @@ class ReadToolsTest(unittest.TestCase):
                 ]}
             return [{"modules": [{"id": 7, "modname": "resource", "name": "Slides", "url": "https://example.test/mod/resource/view.php?id=7"}]}]
         rows = self.run_command(e3p.updates, ws, courseid=9, days=7)["data"]
-        self.assertEqual(rows, [{"courseid": 9, "cmid": 7, "modname": "resource", "name": "Slides", "url": "https://example.test/mod/resource/view.php?id=7", "changes": ["configuration", "contentfiles"], "timeupdated": 100}])
+        self.assertEqual(rows, [{"courseid": 9, "cmid": 7, "modname": "resource", "name": "Slides", "url": "https://example.test/mod/resource/view.php?id=7", "changes": ["configuration", "contentfiles"], "timeupdated": 100, "timeupdated_iso": "1970-01-01T08:01:40+08:00"}])
 
     def test_notifications_filter_unread_and_strip_boilerplate(self):
         def ws(function, **params):
@@ -180,6 +180,36 @@ class ReadToolsTest(unittest.TestCase):
             rows_overdue = self.run_command(e3p.due, ws, days=7, limit=10, overdue=True)["data"]
             self.assertEqual(seen["timesortfrom"], now - 7 * 86400)
             self.assertEqual([(r["name"], r["overdue"]) for r in rows_overdue], [("Past Due", True), ("Upcoming", False)])
+
+
+class IsoTimeTest(unittest.TestCase):
+    def test_iso_is_taipei_offset(self):
+        self.assertEqual(e3p._iso(1797782340), "2026-12-20T23:59:00+08:00")
+        self.assertEqual(e3p._iso("1797782340"), "2026-12-20T23:59:00+08:00")
+
+    def test_iso_null_zero_and_junk_are_none(self):
+        for v in (None, 0, "", "abc", 10**30):
+            self.assertIsNone(e3p._iso(v))
+
+    def test_add_iso_keeps_integer_and_skips_absent_fields(self):
+        row = e3p._add_iso({"duedate": 1797782340, "cutoffdate": None}, "duedate", "cutoffdate", "missing")
+        self.assertEqual(row["duedate"], 1797782340)
+        self.assertEqual(row["duedate_iso"], "2026-12-20T23:59:00+08:00")
+        self.assertIsNone(row["cutoffdate_iso"])
+        self.assertNotIn("missing_iso", row)
+
+    def test_assignments_command_emits_iso(self):
+        def ws(function, **params):
+            return {"courses": [{"id": 1, "shortname": "C", "assignments": [
+                {"id": 1, "cmid": 1, "name": "a", "duedate": 1797782340, "intro": ""},
+                {"id": 2, "cmid": 2, "name": "b", "duedate": 0, "intro": ""}]}]}
+        captured = io.StringIO()
+        with patch.object(e3p, "_load_creds", return_value=CREDS), patch.object(e3p, "_ws", side_effect=ws), contextlib.redirect_stdout(captured):
+            e3p.assignments(courseid=1, status=False, upcoming=False)
+        data = {r["name"]: r for r in json.loads(captured.getvalue())["data"]}
+        self.assertEqual(data["a"]["duedate_iso"], "2026-12-20T23:59:00+08:00")
+        self.assertIsNone(data["b"]["duedate"])
+        self.assertIsNone(data["b"]["duedate_iso"])
 
 
 if __name__ == "__main__": unittest.main()
