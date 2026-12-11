@@ -236,13 +236,25 @@ with tempfile.TemporaryDirectory() as td:
     out, code = run(policyhub.submit, subject="s", description="d", attach=[str(bad), str(empty), str(big)], confirm=True)
     check("policyhub submit: bad type, empty and oversize attachments block before create", code == 0 and out["data"]["sent"] is False and len(out["data"]["blocked"]) == 3)
 
+    locked = Path(td) / "locked.pdf"
+    locked.write_bytes(b"x")
+    locked.chmod(0)
+    try:
+        locked.open("rb").close()
+        readable = True
+    except OSError:
+        readable = False
+    if not readable:  # root can read anything, so this only runs as a normal user
+        out, code = run(policyhub.submit, subject="s", description="d", attach=[str(locked)], confirm=True)
+        check("policyhub submit: unreadable attachment blocks before create", code == 0 and out["data"]["sent"] is False and "cannot read" in out["data"]["blocked"][0])
+
     good1, good2 = Path(td) / "a.pdf", Path(td) / "b.pdf"
     good1.write_bytes(b"x")
     good2.write_bytes(b"y")
     calls: list[str] = []
 
     class FlakyHub:
-        def call(self, path, body=None, raw=None, soft=False):
+        def call(self, path, body=None, raw=None, soft=False, timeout=60):
             calls.append(path)
             if path == "/api/suggestions":
                 return {"uid": "u-123"}
@@ -255,6 +267,44 @@ with tempfile.TemporaryDirectory() as td:
     res = out["data"].get("attachment_results") or []
     check("policyhub submit: failed upload still reports sent and uid, and goes on", code == 0 and out["data"]["sent"] is True and out["data"]["uid"] == "u-123"
           and [r["uploaded"] for r in res] == [False, True] and "do NOT send it again" in out["data"]["next"] and calls.count("/api/suggestions") == 1)
+
+    # A slow upload uses up the time budget: the rest are not tried, and the uid is still emitted before the MCP kill.
+    now = [0.0]
+    timeouts: list[float] = []
+
+    class SlowHub:
+        def call(self, path, body=None, raw=None, soft=False, timeout=60):
+            timeouts.append(timeout)
+            if path == "/api/suggestions":
+                now[0] += 10
+                return {"uid": "u-9"}
+            now[0] += timeout
+            raise policyhub.CallError("policyhub did not answer", "timed out")
+
+    policyhub.Hub, real_clock, policyhub.clock = SlowHub, policyhub.clock, lambda: now[0]
+    out, code = run(policyhub.submit, subject="s", description="d", attach=[str(good1), str(good2), str(good1)], confirm=True)
+    res = out["data"].get("attachment_results") or []
+    check("policyhub submit: time budget stops uploads and still reports the uid", code == 0 and out["data"]["uid"] == "u-9" and now[0] <= policyhub.SUBMIT_BUDGET_S
+          and timeouts == [60, 60, 30] and [r["uploaded"] for r in res] == [False, False, False] and res[2]["why"] == "not tried: time budget used up")
+    policyhub.clock = real_clock
+
+    # The real Hub.call maps an http.client.HTTPException (truncated upload response) to a per-file failure.
+    import http.client
+
+    class BrokenOpener:
+        def open(self, req, timeout=None):
+            if req.full_url.endswith("/api/suggestions"):
+                return contextlib.nullcontext(io.BytesIO(b'{"data": {"uid": "u-7"}}'))
+            raise http.client.IncompleteRead(b"")
+
+    class RealCallHub(real_hub):
+        def __init__(self):
+            self.opener = BrokenOpener()
+
+    policyhub.Hub = RealCallHub
+    out, code = run(policyhub.submit, subject="s", description="d", attach=[str(good1)], confirm=True)
+    res = out["data"].get("attachment_results") or []
+    check("policyhub submit: IncompleteRead on upload keeps the uid", code == 0 and out["data"]["uid"] == "u-7" and res and res[0]["uploaded"] is False)
 policyhub.Hub = real_hub
 
 # ── campus life ──

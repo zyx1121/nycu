@@ -21,9 +21,11 @@ _LIB = str(_Path(__file__).resolve().parent.parent / "lib")
 if _LIB not in _sys.path:
     _sys.path.insert(0, _LIB)
 
+import http.client
 import json
 import mimetypes
 import re
+import time
 import uuid
 from typing import Any, Optional
 from urllib.error import HTTPError, URLError
@@ -45,6 +47,13 @@ BASE = "https://policyhub.nycu.edu.tw"
 MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
 ATTACHMENT_SUFFIXES = {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".odt", ".ods", ".odp", ".txt", ".csv", ".rtf",
                        ".png", ".jpg", ".jpeg", ".gif", ".webp", ".zip", ".7z"}
+# The MCP server kills this script after 120 s (timeoutMs in src/tools/policyhub.ts) and then the
+# output, with the uid of a created suggestion, is lost. `submit` stops starting network calls once
+# this budget, counted from its start, is used up, so it always emits before the kill.
+SUBMIT_BUDGET_S = 100.0
+CALL_TIMEOUT_S = 60.0
+MIN_CALL_S = 5.0
+clock = time.monotonic
 
 
 class CallError(Exception):
@@ -66,7 +75,8 @@ class Hub:
             fail("policyhub sign-in failed", why="the relay gave no sign-in code", hint="try again later")
         self.call("/api/auth/exchange", {"code": code.group(1)})
 
-    def call(self, path: str, body: Any = None, raw: Optional[tuple[bytes, str]] = None, soft: bool = False) -> Any:
+    def call(self, path: str, body: Any = None, raw: Optional[tuple[bytes, str]] = None, soft: bool = False,
+             timeout: float = CALL_TIMEOUT_S) -> Any:
         headers = {"User-Agent": "Mozilla/5.0", "Accept": "application/json"}
         data = None
         if raw is not None:
@@ -74,17 +84,17 @@ class Hub:
         elif body is not None:
             data, headers["Content-Type"] = json.dumps(body).encode(), "application/json"
         try:
-            with self.opener.open(Request(BASE + path, data=data, headers=headers), timeout=60) as r:
+            with self.opener.open(Request(BASE + path, data=data, headers=headers), timeout=timeout) as r:
                 text = r.read().decode("utf-8", errors="replace")
         except HTTPError as e:
             why = f"{path}: HTTP {e.code} {e.read().decode('utf-8', 'replace')[:150]}"
             if soft:
                 raise CallError("policyhub refused the request", why) from None
             fail("policyhub refused the request", why=why, hint="check the id")
-        except (URLError, OSError) as e:
+        except (URLError, OSError, http.client.HTTPException) as e:
             if soft:
-                raise CallError("policyhub did not answer", str(e)) from None
-            fail("policyhub did not answer", why=str(e), hint="try again later")
+                raise CallError("policyhub did not answer", str(e) or type(e).__name__) from None
+            fail("policyhub did not answer", why=str(e) or type(e).__name__, hint="try again later")
         try:
             return json.loads(text) if text.strip() else None
         except json.JSONDecodeError:
@@ -135,6 +145,7 @@ def attachment_problem(f: _Path) -> Optional[str]:
         return f"{f.name}: type {f.suffix or '(none)'} is not allowed"
     try:
         size = f.stat().st_size
+        open(f, "rb").close()
     except OSError as e:
         return f"{f.name}: cannot read ({e.strerror})"
     if size == 0:
@@ -171,17 +182,31 @@ def submit(
         data["next"] = "fix: " + "; ".join(blocked) if blocked else "call again with confirm=true to send it; the university's offices read it and the send is final"
         emit(data, {"confirm": False})
         return
+    start = clock()
+
+    def left() -> float:
+        return SUBMIT_BUDGET_S - (clock() - start)
+
     h = Hub()
-    created = h.call("/api/suggestions", {"subject": data["subject"], "description": data["description"]})
+    if left() < MIN_CALL_S:
+        fail("policyhub sign-in took too long", why="no time was left to send the suggestion; nothing was sent", hint="try again later")
+    try:
+        created = h.call("/api/suggestions", {"subject": data["subject"], "description": data["description"]}, soft=True,
+                         timeout=min(CALL_TIMEOUT_S, left()))
+    except CallError as e:
+        fail(e.message, why=e.why, hint="the suggestion may exist anyway; check policyhub_list_suggestions before sending again")
     uid = (created.get("data") or created).get("uid") if isinstance(created, dict) else None
     if not uid:
         fail("policyhub did not return the new suggestion", why=str(created)[:200], hint="check policyhub_list_suggestions before sending again")
     results: list[dict[str, Any]] = []
     for f in files:
+        if left() < MIN_CALL_S:
+            results.append({"file": f.name, "uploaded": False, "why": "not tried: time budget used up"})
+            continue
         try:
-            h.call(f"/api/suggestions/{uid}/attachments", raw=multipart(f), soft=True)
+            h.call(f"/api/suggestions/{uid}/attachments", raw=multipart(f), soft=True, timeout=min(CALL_TIMEOUT_S, left()))
             results.append({"file": f.name, "uploaded": True})
-        except (CallError, OSError, MemoryError) as e:
+        except Exception as e:  # noqa: BLE001 - the suggestion exists; any failure must still emit the uid
             results.append({"file": f.name, "uploaded": False, "why": getattr(e, "why", None) or str(e)})
     failed = [r["file"] for r in results if not r["uploaded"]]
     out: dict[str, Any] = {**data, "sent": True, "blocked": [], "uid": uid, "attachment_results": results}
