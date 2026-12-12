@@ -8,12 +8,12 @@
     "source": "github"
   },
   "websiteUrl": "https://github.com/zyx1121/nycu",
-  "version": "0.14.1",
+  "version": "0.14.2",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "@zyx1121/nycu",
-      "version": "0.14.1",
+      "version": "0.14.2",
       "transport": {
         "type": "stdio"
       }

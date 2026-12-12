@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.2](https://github.com/zyx1121/nycu/compare/v0.14.1...v0.14.2) (2026-12-12)
+
+
+### Bug fixes
+
+* log in again once when a portal relay answers request not allowed ([#49](https://github.com/zyx1121/nycu/issues/49)) ([4e24f74](https://github.com/zyx1121/nycu/commit/4e24f74554635e6214e772e14a8843846eeee368))
+
 ## [0.14.1](https://github.com/zyx1121/nycu/compare/v0.14.0...v0.14.1) (2026-12-11)
 
 
