@@ -60,6 +60,25 @@ class PortalRefreshTest(unittest.TestCase):
             self.assertEqual(html, "landing")
             self.assertEqual(sum(call.kwargs.get("force") is True for call in token.call_args_list), 1)
 
+    def test_relay_request_not_allowed_logs_in_again_once(self):
+        link = {"syslink": [{"sysURL": "https://ympcs.example.test"}]}
+        denied = b'{"status":"false","message":"request not allowed."}'
+        form = '<form action="https://ympcs.example.test"><input name="jwt" value="synthetic"></form>'
+        with patch.object(portal, "api", return_value=link), patch.object(portal, "token", return_value=("stale", "cache")) as token, patch.object(portal, "_post_form", side_effect=[denied, form.encode()]) as post, patch.object(portal, "_post_form_full", return_value=(b"landing", "https://ympcs.example.test")):
+            _, html, _ = portal.relay("ympcs")
+            self.assertEqual(html, "landing")
+            self.assertEqual(sum(call.kwargs.get("force") is True for call in token.call_args_list), 1)
+            self.assertEqual(post.call_count, 2)
+
+    def test_relay_request_not_allowed_twice_does_not_loop(self):
+        link = {"syslink": [{"sysURL": "https://ympcs.example.test"}]}
+        denied = b'{"status":"false","message":"request not allowed."}'
+        with patch.object(portal, "api", return_value=link), patch.object(portal, "token", return_value=("stale", "cache")) as token, patch.object(portal, "_post_form", return_value=denied) as post:
+            with self.assertRaisesRegex(portal.PortalError, "returned no form"):
+                portal.relay("ympcs")
+            self.assertEqual(post.call_count, 2)
+            self.assertEqual(sum(call.kwargs.get("force") is True for call in token.call_args_list), 1)
+
     def test_campus_restriction_does_not_reauthenticate(self):
         with patch.object(portal, "api", return_value={"syslink": [{"sysURL": "https://timeclock.example.test"}]}), patch.object(portal, "token", return_value=("cached", "cache")) as token, patch.object(portal, "_post_form", return_value=b"vpn-required"):
             with self.assertRaisesRegex(portal.PortalError, "requires a campus IP"):
