@@ -359,6 +359,11 @@ def _token_expired(message: str) -> bool:
     return "token auth failed" in message or "token timeout" in message
 
 
+def _relay_token_stale(body: str) -> bool:
+    """A relay answer that means the cached portal token is no longer honoured."""
+    return _token_expired(body) or "request not allowed" in body.lower()
+
+
 def api(path: str, *, _retried: bool = False, **form) -> dict:
     """Call a portal API endpoint. Re-logs-in once on an expired token."""
     global _relogged
@@ -419,7 +424,7 @@ def relay_form(sys_direct: str, *, _retried: bool = False, opener=None) -> tuple
 
     tok, _source = token()
     relay_html = _post_form(f"{API}relay", {"token": tok, "url": sys_url, "sysDirect": sys_direct}, opener=opener).decode(errors="replace")
-    if _token_expired(relay_html) and not _retried:
+    if _relay_token_stale(relay_html) and not _retried:
         token(force=True)
         return relay_form(sys_direct, _retried=True, opener=opener)
     match = _FORM_RE.search(relay_html)
